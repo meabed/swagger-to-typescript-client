@@ -38,13 +38,13 @@
     "yarn.lock"
   ],
   "scripts": {
-    "build": "rm -rf dist && tsc -p . --skipLibCheck && yarn copy-assets",
-    "copy-assets": "cp -r template dist/template/",
-    "lint": "node_modules/.bin/eslint \"src/**/*.ts\" \"./index.ts\" \"__tests__/**/*.ts\"",
+    "build": "node -e \"require('fs').rmSync('dist', { recursive: true, force: true })\" && tsc -p . --skipLibCheck && yarn copy-assets",
+    "copy-assets": "node -e \"require('fs').cpSync('template', 'dist/template', { recursive: true, force: true })\"",
+    "lint": "eslint \"src/**/*.ts\" \"./index.ts\" \"__tests__/**/*.ts\"",
     "prepublishOnly": "yarn build",
     "prettier": "prettier --write \"src/**/*.{ts,tsx,js,jsx}\" \"__tests__/**/*.{ts,tsx,js,jsx}\" ",
-    "start": "node_modules/.bin/ts-node --transpile-only index.ts",
-    "test": "NODE_ENV=test jest --runInBand --forceExit"
+    "start": "ts-node --transpile-only index.ts",
+    "test": "jest --runInBand --forceExit"
   },
   "lint-staged": {
     "src/**/*.{ts,json}": "prettier --write",

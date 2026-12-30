@@ -4,7 +4,7 @@ import yargs from 'yargs';
 import { join, resolve } from 'path';
 import { execSync } from 'child_process';
 import { generateTypesForDocument } from 'openapi-client-axios-typegen';
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
+import { copyFileSync, cpSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
 import { argvToArguments, askArguments } from './src/input';
 import { ARG_NAMES, Server, SwaggerSpec, UserArguments } from './src/types';
 import { replaceInTemplate } from './src/utils';
@@ -36,11 +36,11 @@ process
 //////////////////////////////////////////
 // Paths for the templates
 //////////////////////////////////////////
-const staticsDirPath: string = resolve(`${__dirname}/template/static`);
-const sdkTypesTemplatePath: string = resolve(`${__dirname}/template/types.tmpl`);
-const clientMethodTemplatePath: string = resolve(`${__dirname}/template/client-method.tmpl`);
-const clientTemplatePath: string = resolve(`${__dirname}/template/client.tmpl`);
-const indexTemplatePath: string = resolve(`${__dirname}/template/index.tmpl`);
+const staticsDirPath: string = resolve(__dirname, 'template', 'static');
+const sdkTypesTemplatePath: string = resolve(__dirname, 'template', 'types.tmpl');
+const clientMethodTemplatePath: string = resolve(__dirname, 'template', 'client-method.tmpl');
+const clientTemplatePath: string = resolve(__dirname, 'template', 'client.tmpl');
+const indexTemplatePath: string = resolve(__dirname, 'template', 'index.tmpl');
 
 //////////////////////////////////////////
 // Reads the command line arguments
@@ -89,7 +89,7 @@ const isInteractive: boolean = argv[ARG_NAMES.INTERACTIVE];
 
   const underscoredProjectName: string = projectName.replace(/-/g, '_');
 
-  const outputPathSrc: string = join(outputPath, '/src');
+  const outputPathSrc: string = join(outputPath, 'src');
 
   //////////////////////////////////////////
   // Codebase for the SDK generator
@@ -99,8 +99,7 @@ const isInteractive: boolean = argv[ARG_NAMES.INTERACTIVE];
   mkdirSync(outputPathSrc, { recursive: true });
   console.info('✔ Created output path');
 
-  // @todo change to node copy
-  execSync(`cp -rf ${staticsDirPath}/* ${outputPath}`);
+  cpSync(staticsDirPath, outputPath, { recursive: true, force: true });
 
   /////////////////////////////////////////////////////////////////////////
   // Reads the typing template, replaces the values and dumps to the SDK
@@ -131,7 +130,7 @@ const isInteractive: boolean = argv[ARG_NAMES.INTERACTIVE];
   /////////////////////////////////////////////////////////////////////////
   // Copy swagger file to sdk
   /////////////////////////////////////////////////////////////////////////
-  copyFileSync(swaggerPath, join(outputPathSrc, `/swagger.json`));
+  copyFileSync(swaggerPath, join(outputPathSrc, 'swagger.json'));
   console.info('✔ Copied swagger file to sdk.');
 
   /////////////////////////////////////////////////////////////////////////
@@ -205,14 +204,14 @@ const isInteractive: boolean = argv[ARG_NAMES.INTERACTIVE];
     '{@method_definitions@}': methodDefinitions.join(',\n\n'),
   });
 
-  writeFileSync(join(outputPathSrc, `/client.ts`), clientFileCode);
+  writeFileSync(join(outputPathSrc, 'client.ts'), clientFileCode);
 
   const gitIgnoreFileCode: string = `node_modules
 .git
 .idea
 .DS_Store
 `;
-  writeFileSync(join(outputPathSrc, `/../.gitignore`), gitIgnoreFileCode);
+  writeFileSync(join(outputPath, '.gitignore'), gitIgnoreFileCode);
 
   console.info('✔ Create client index file.');
 
@@ -221,7 +220,7 @@ const isInteractive: boolean = argv[ARG_NAMES.INTERACTIVE];
   /////////////////////////////////////////////////////////////////////////
   const indexFileCode: string = readFileSync(indexTemplatePath).toString('utf8');
 
-  writeFileSync(join(outputPathSrc, `/index.ts`), indexFileCode);
+  writeFileSync(join(outputPathSrc, 'index.ts'), indexFileCode);
   console.info('✔ Export sdk and typings from sdk.');
 
   /////////////////////////////////////////////////////////////////////////
@@ -239,5 +238,5 @@ const isInteractive: boolean = argv[ARG_NAMES.INTERACTIVE];
   console.info(`✔ Package successfully generated ${outputPath}`);
   console.info(`✔ Installing dependencies and building ${outputPath}`);
 
-  execSync(`cd ${outputPath} && yarn install --check-files && yarn build`);
+  execSync('yarn install --check-files && yarn build', { cwd: outputPath });
 })();

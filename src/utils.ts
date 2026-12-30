@@ -1,4 +1,4 @@
-import { join, resolve } from 'path';
+import { resolve } from 'path';
 
 /**
  * Resolves the user input path from the current working directory
@@ -10,7 +10,7 @@ export function resolveFromCwd(value: string): string {
     return '';
   }
 
-  return resolve(join(process.cwd(), value));
+  return resolve(value);
 }
 
 /**
