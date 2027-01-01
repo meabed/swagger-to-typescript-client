@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 import { relative } from 'node:path';
 import { createInterface } from 'node:readline/promises';
+import { setTimeout } from 'node:timers/promises';
 
 import yargs from 'yargs';
 import { hideBin } from 'yargs/helpers';
 
-import { generate, type GenerateOptions } from './index.ts';
+import { generate, type GenerateOptions, load } from './index.ts';
 
 const argv = yargs(hideBin(process.argv))
   .scriptName('gen-sdk')
@@ -27,6 +28,12 @@ const argv = yargs(hideBin(process.argv))
     description: 'Version of the package. Defaults to the version in the document',
   })
   .option('build', { type: 'boolean', default: true, description: 'Install and compile the package' })
+  .option('watch', {
+    alias: 'w',
+    type: 'boolean',
+    default: false,
+    description: 'Keep running, and generate again when the document changes',
+  })
   .option('interactive', { alias: 'i', type: 'boolean', default: false, description: 'Ask for the options' })
   .example('$0 -s ./openapi.yaml -o ./src/api', 'write a client into your project')
   .example('$0 -s https://petstore3.swagger.io/api/v3/openapi.json -o ./sdk -p @company/pet-sdk', 'make an npm package')
@@ -52,18 +59,41 @@ async function ask(given: Partial<GenerateOptions>): Promise<GenerateOptions> {
   }
 }
 
-try {
-  const { interactive, swagger = '', output = '', pkg, pkgVersion, build } = argv;
-  const options = interactive
-    ? await ask({ swagger: argv.swagger, output: argv.output, pkg, pkgVersion, build })
-    : { swagger, output, pkg, pkgVersion, build };
+async function run(options: GenerateOptions) {
   const { file, folder, operationCount, schemaCount } = await generate(options);
   const target = relative(process.cwd(), options.pkg ? folder : file) || '.';
   console.info(`✔ Generated ${operationCount} operations and ${schemaCount} schemas in ${target}`);
+}
+
+function report(error: unknown) {
+  console.error(`✖ ${error instanceof Error ? error.message : String(error)}`);
+}
+
+/** Reads the document again and again, so that URLs and the files that it references are followed too. */
+async function watch(options: GenerateOptions): Promise<never> {
+  const interval = /^https?:/i.test(options.swagger) ? 3000 : 500;
+  let last = '';
+  console.info(`  Watching ${options.swagger}. Stop with Ctrl+C.`);
+  while (true) {
+    // A document with a mistake, or a server that restarts, is reported once and read again.
+    const next = await load(options.swagger).then(JSON.stringify, String);
+    if (next !== last) await run(options).catch(report);
+    last = next;
+    await setTimeout(interval);
+  }
+}
+
+try {
+  const { interactive, watch: isWatching, swagger = '', output = '', pkg, pkgVersion, build } = argv;
+  const options = interactive
+    ? await ask({ swagger: argv.swagger, output: argv.output, pkg, pkgVersion, build })
+    : { swagger, output, pkg, pkgVersion, build };
+  if (isWatching && options.swagger && options.output) await watch(options);
+  await run(options);
   if (!options.pkg) console.info('  The client needs axios: npm install axios');
   else if (!build) console.info('  Not built. Run "npm install && npm run build" in the folder.');
 } catch (error) {
-  console.error(`✖ ${error instanceof Error ? error.message : String(error)}`);
+  report(error);
   console.error('  Run "gen-sdk --help" for the options.');
   process.exitCode = 1;
 }

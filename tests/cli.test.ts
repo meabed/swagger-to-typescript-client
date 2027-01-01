@@ -1,9 +1,11 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { Readable } from 'node:stream';
 
 const root = mkdtempSync(join(tmpdir(), 'gen-sdk-'));
 const fixtures = join(import.meta.dir, 'fixtures');
@@ -47,6 +49,37 @@ describe('gen-sdk', () => {
     expect((await gen(['-s', petstore, '-o', 'api'])).text).toContain('Generated 20 operations');
     expect(read('api/index.ts')).toContain('export function createClient');
     expect(existsSync(join(root, 'api/package.json'))).toBe(false);
+  });
+
+  test('--watch follows the document, and survives a mistake in it', async () => {
+    const file = join(root, 'watched.json');
+    const save = (name: string) =>
+      writeFileSync(
+        file,
+        JSON.stringify({ openapi: '3.1.0', info: {}, paths: { [`/${name}`]: { get: { operationId: name } } } }),
+      );
+    save('first');
+    const cli = join(import.meta.dir, '../dist/cli.js');
+    const child = spawn('node', [cli, '-s', file, '-o', 'watched', '--watch'], { cwd: root });
+    const printed = async (stream: Readable, part: string) => {
+      let text = '';
+      while (!text.includes(part)) text += String((await once(stream, 'data'))[0]);
+    };
+    try {
+      await printed(child.stdout, 'Generated');
+      expect(read('watched/index.ts')).toContain('first(');
+      save('second');
+      await printed(child.stdout, 'Generated');
+      expect(read('watched/index.ts')).toContain('second(');
+      writeFileSync(file, '{ "openapi": ');
+      await printed(child.stderr, '✖');
+      expect(read('watched/index.ts')).toContain('second(');
+      save('third');
+      await printed(child.stdout, 'Generated');
+      expect(read('watched/index.ts')).toContain('third(');
+    } finally {
+      child.kill();
+    }
   });
 
   test('reads a URL, and a document in several files', async () => {

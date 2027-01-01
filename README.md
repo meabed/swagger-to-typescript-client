@@ -104,6 +104,7 @@ This makes a complete npm package with compiled JavaScript and type declarations
 | `-p`, `--pkg`         | Make an npm package with this name                              |
 | `-e`, `--pkgVersion`  | Version of the package. Defaults to the version in the document |
 | `--no-build`          | Write the package without installing and compiling it           |
+| `-w`, `--watch`       | Keep running, and generate again when the document changes      |
 | `-i`, `--interactive` | Ask for the options                                             |
 
 There is also a [JavaScript API](https://swagger-to-typescript-client.vercel.app/generate/library).

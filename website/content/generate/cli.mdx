@@ -18,6 +18,7 @@ gen-sdk --swagger <path or URL> --output <folder> [--pkg <name>]
 | `-p`, `--pkg`         | Make an [npm package](/generate/packages) with this name        |
 | `-e`, `--pkgVersion`  | Version of the package. Defaults to the version in the document |
 | `--no-build`          | Write the package without installing and compiling it           |
+| `-w`, `--watch`       | Keep running, and generate again when the document changes      |
 | `-i`, `--interactive` | Ask for the options                                             |
 | `-h`, `--help`        | Show the options                                                |
 
@@ -28,6 +29,16 @@ npx swagger-to-typescript-client -s ./openapi.yaml -o ./src/api
 pnpm dlx swagger-to-typescript-client -s ./openapi.yaml -o ./src/api
 bunx swagger-to-typescript-client -s ./openapi.yaml -o ./src/api
 ```
+
+## Watch
+
+With `--watch` the client follows the document while you work on the API. It also works with a URL, such as the document that your backend serves in development:
+
+```sh
+gen-sdk -s http://localhost:3000/openapi.json -o ./src/api --watch
+```
+
+Files are checked twice a second, with the files that they reference, and URLs every three seconds. A mistake in the document is reported, and the last good client stays until it is fixed.
 
 ## Documents in several files
 
