@@ -1,0 +1,17 @@
+# swagger-to-typescript-client
+
+> Generates a typed TypeScript client, in one file, from Swagger 2.0 and OpenAPI 3.0, 3.1 and 3.2. npm package: swagger-to-typescript-client. Command: gen-sdk --swagger <path or URL> --output <folder>.
+
+Every operation is a method with three arguments: `client.operation(parameters, body, fetchOptions)`. The client uses the built-in fetch and has no dependencies. `--client axios` makes one for axios.
+
+## Docs
+
+- [Skill](https://raw.githubusercontent.com/meabed/swagger-to-typescript-client/master/skills/swagger-to-typescript-client/SKILL.md): commands, the shape of a call, and the rules that are easy to get wrong
+- [README](https://raw.githubusercontent.com/meabed/swagger-to-typescript-client/master/README.md): start, options and an overview of the features
+- [All docs as Markdown](https://swagger-to-typescript-client.vercel.app/llms.txt): one link per page
+
+## Optional
+
+- [OpenAPI support](https://raw.githubusercontent.com/meabed/swagger-to-typescript-client/master/website/content/openapi-support.mdx): what is typed, and what is not
+- [Migration from version 2](https://raw.githubusercontent.com/meabed/swagger-to-typescript-client/master/website/content/migrate.mdx)
+- [Changing this repository](https://raw.githubusercontent.com/meabed/swagger-to-typescript-client/master/AGENTS.md): rules for contributors and agents

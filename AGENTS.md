@@ -24,7 +24,7 @@ The one guide for people and coding agents who change this repository. [DEVELOPM
 
 ## Docs
 
-User docs are in `website/content`. Update them, `README.md` and `skills/swagger-to-typescript-client/SKILL.md` in the same change as the behavior.
+User docs are in `website/content`. Update them, `README.md` and `skills/swagger-to-typescript-client/SKILL.md` in the same change as the behavior. `llms.txt` points agents to these files, and the website build writes its own `llms.txt` with one link per page. None of them is in the npm package.
 
 ## Style
 
