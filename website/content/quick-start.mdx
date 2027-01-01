@@ -5,16 +5,12 @@ description: Install the generator, make a typed client from an OpenAPI document
 
 # Quick start
 
-You need Node.js 22.19 or newer to generate. The client itself runs wherever axios runs.
+You need Node.js 22.19 or newer to generate. The client itself runs wherever there is `fetch`: browsers, Node.js, Bun, Deno and edge functions.
 
 ## 1. Install
 
 ```sh npm2yarn
 npm install -D swagger-to-typescript-client
-```
-
-```sh npm2yarn
-npm install axios
 ```
 
 ## 2. Generate
@@ -51,11 +47,13 @@ const { data: pet } = await client.getPet({ petId: 1 });
 await client.createPet(null, { kind: 'cat', name: 'Miso', status: 'available', lives: 9 });
 ```
 
-Every operation takes three arguments: the parameters, the body, and [options for axios](/guide/axios). You can leave out what the operation does not need.
+Every operation takes three arguments: the parameters, the body, and [options for the request](/guide/options). You can leave out what the operation does not need.
 
 ## Next
 
 - [Calls and parameters](/guide/calls)
 - [Errors](/guide/errors)
 - [Authentication](/guide/authentication)
+- [TanStack Query and SWR](/guide/react)
+- [Axios, ky and other clients](/guide/other-clients)
 - [Publish the client as an npm package](/generate/packages)

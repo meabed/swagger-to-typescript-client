@@ -2,7 +2,6 @@ import { describe as group, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { AxiosHeaders, type InternalAxiosRequestConfig } from 'axios';
 import { load } from 'js-yaml';
 
 import { answer } from './mock-server';
@@ -10,17 +9,14 @@ import { describe, readApi, starterCode, withFreeName } from './operations';
 
 const open = (name: string) => readApi(load(readFileSync(join(import.meta.dir, `../../lib/${name}.yaml`), 'utf8')));
 const pets = open('pets');
-const send = (api: typeof pets, method: string, url: string, data?: unknown, accept?: string) =>
-  answer(api, {
-    method,
-    url,
-    data: data && JSON.stringify(data),
-    headers: new AxiosHeaders(accept ? { Accept: accept } : {}),
-  } as InternalAxiosRequestConfig);
+const send = async (api: typeof pets, method: string, url: string, body?: unknown, accept = '') => {
+  const response = answer(api, url, { method, headers: { accept }, body: body ? JSON.stringify(body) : undefined });
+  return { status: response.status, data: await response.text() };
+};
 
 group('mock server', () => {
-  test('the path and query shape the answer', () => {
-    expect(JSON.parse(send(pets, 'GET', '/pets/7').data)).toEqual({
+  test('the path and query shape the answer', async () => {
+    expect(JSON.parse((await send(pets, 'GET', '/pets/7')).data)).toEqual({
       id: 7,
       kind: 'cat',
       name: 'Miso',
@@ -30,23 +26,23 @@ group('mock server', () => {
     });
   });
 
-  test('a list has each member of a union', () => {
-    const list = JSON.parse(send(pets, 'GET', '/pets').data) as { kind: string; status: string }[];
+  test('a list has each member of a union', async () => {
+    const list = JSON.parse((await send(pets, 'GET', '/pets')).data) as { kind: string; status: string }[];
     expect(list.map(({ kind, status }) => `${kind} ${status}`)).toEqual(['cat available', 'dog pending']);
   });
 
-  test('a body comes back', () => {
-    const { status, data } = send(pets, 'POST', '/pets', { kind: 'cat', name: 'Tom', status: 'sold', lives: 3 });
+  test('a body comes back', async () => {
+    const { status, data } = await send(pets, 'POST', '/pets', { kind: 'cat', name: 'Tom', status: 'sold', lives: 3 });
     expect(status).toBe(201);
     expect(JSON.parse(data)).toMatchObject({ name: 'Tom', status: 'sold', lives: 3 });
   });
 
-  test('an unknown path is 404', () => {
-    expect(send(pets, 'GET', '/nope').status).toBe(404);
+  test('an unknown path is 404', async () => {
+    expect((await send(pets, 'GET', '/nope')).status).toBe(404);
   });
 
-  test('a stream has three events', () => {
-    const { data } = send(open('assistant'), 'POST', '/replies', { question: 'x' }, 'text/event-stream');
+  test('a stream has three events', async () => {
+    const { data } = await send(open('assistant'), 'POST', '/replies', { question: 'x' }, 'text/event-stream');
     expect(data).toBe('event: word\ndata: data 1\n\nevent: done\ndata: data 2\n\nevent: word\ndata: data 3\n\n');
   });
 });

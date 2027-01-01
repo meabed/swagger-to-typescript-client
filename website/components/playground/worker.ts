@@ -1,5 +1,4 @@
 // Generates clients and runs playground code away from the page, so neither can freeze it.
-import axios, { AxiosHeaders, type CreateAxiosDefaults, type InternalAxiosRequestConfig } from 'axios';
 import { load as parseYaml, YAMLException } from 'js-yaml';
 
 import { load } from '../../../src/load';
@@ -78,14 +77,12 @@ function toText(value: unknown): string {
 /** Runs compiled code against the generated client, the same file that a user gets. */
 async function run({ client, code, text, isLive }: RunJob): Promise<void> {
   const api = isLive ? undefined : readApi(parseYaml(text));
-  const send = sender(api);
   const log =
     (level: 'log' | 'warn' | 'error') =>
     (...values: unknown[]) =>
       emit({ type: 'log', level, text: values.map(toText).join(' ') });
   scope.__playground = {
-    axios: { ...axios, create: (config: CreateAxiosDefaults) => axios.create({ ...config, adapter: send }) },
-    AxiosHeaders,
+    fetch: sender(api),
     console: {
       ...console,
       log: log('log'),
@@ -102,56 +99,38 @@ async function run({ client, code, text, isLive }: RunJob): Promise<void> {
 
 /** Shows each request and its response, and sends it or makes an answer up. */
 function sender(api?: Api) {
-  return async (config: InternalAxiosRequestConfig) => {
+  const send = globalThis.fetch;
+  return async (url: string, init: RequestInit): Promise<Response> => {
     // The browser writes the boundary when it sends a form.
-    const sent = config.data instanceof FormData ? { 'Content-Type': 'multipart/form-data' } : {};
+    const own = init.body instanceof FormData ? [['content-type', 'multipart/form-data'] as [string, string]] : [];
     emit({
       type: 'request',
-      method: config.method?.toUpperCase() ?? 'GET',
-      url: axios.getUri(config),
-      headers: Object.entries({ ...config.headers.toJSON(), ...sent }).map(([name, value]) => [name, String(value)]),
-      body: await bodyText(config.data),
+      method: init.method ?? 'GET',
+      url,
+      headers: [...new Headers(init.headers), ...own],
+      body: await bodyText(init.body),
     });
     const start = performance.now();
-    const finish = (status: number, data: unknown) => {
-      const isStream = data instanceof ReadableStream;
-      const isFile = data instanceof ArrayBuffer || ArrayBuffer.isView(data);
-      const size = isFile ? (data as ArrayBuffer).byteLength : 0;
-      const body = isStream
-        ? 'A stream. Its items appear as the code reads them.'
-        : isFile
-          ? `${size} bytes`
-          : prettyText(data);
-      emit({ type: 'response', status, text: body, ms: api ? undefined : Math.round(performance.now() - start) });
-    };
-    if (api) {
-      const response = answer(api, config);
-      finish(response.status, response.data);
-      if (response.status < 400) return response;
-      throw new axios.AxiosError(
-        `Request failed with status code ${response.status}`,
-        'ERR_BAD_REQUEST',
-        config,
-        null,
-        response,
-      );
-    }
+    let response: Response;
     try {
-      const response = await axios.getAdapter('fetch')(config);
-      finish(response.status, response.data);
-      return response;
+      response = api ? answer(api, url, init) : await send(url, init);
     } catch (error) {
-      if (axios.isAxiosError(error) && error.response) finish(error.response.status, error.response.data);
-      else if (axios.isAxiosError(error)) {
-        emit({
-          type: 'log',
-          level: 'warn',
-          text: 'The server did not answer, or does not allow requests from other sites (CORS).',
-        });
-      }
+      const text = 'The server did not answer, or does not allow requests from other sites (CORS).';
+      emit({ type: 'log', level: 'warn', text });
       throw error;
     }
+    const ms = api ? undefined : Math.round(performance.now() - start);
+    emit({ type: 'response', status: response.status, text: await preview(response), ms });
+    return response;
   };
+}
+
+async function preview(response: Response): Promise<string> {
+  const type = response.headers.get('content-type') ?? '';
+  if (/event-stream|jsonl|ndjson|json-seq/.test(type)) return 'A stream. Its items appear as the code reads them.';
+  const copy = response.clone();
+  if (/json|text|xml/.test(type)) return prettyText(await copy.text());
+  return type ? `${(await copy.arrayBuffer()).byteLength} bytes` : '';
 }
 
 async function bodyText(data: unknown): Promise<string | undefined> {
@@ -183,12 +162,8 @@ async function importCode(client: string, code: string) {
     urls.push(url);
     return url;
   };
-  const axiosModule = toModule(
-    'const { axios, AxiosHeaders } = globalThis.__playground;\nexport { axios as default, AxiosHeaders };',
-  );
   const entry = toModule(`const { console } = globalThis.__playground;\n${code}`, {
-    './generated': toModule(client, { axios: axiosModule }),
-    axios: axiosModule,
+    './generated': toModule(`const { fetch } = globalThis.__playground;\n${client}`),
   });
   try {
     await import(/* turbopackIgnore: true */ /* webpackIgnore: true */ entry);

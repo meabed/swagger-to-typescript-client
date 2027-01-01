@@ -5,6 +5,7 @@ import {
   isOperationError,
   type Paths,
   servers,
+  toQuery,
   type Webhooks,
 } from './output/everything/index.ts';
 
@@ -49,6 +50,13 @@ export async function usage() {
   for await (const event of stream.data) assert<Equal<typeof event.event, 'tick' | 'done' | undefined>>();
   // @ts-expect-error not a media type of this operation
   await client.events(null, null, { accept: 'text/html' });
+
+  const { queryFn } = toQuery(client, 'search', null, { term: 'x' });
+  assert<Equal<Awaited<ReturnType<typeof queryFn>>, Awaited<ReturnType<typeof client.search>>['data']>>();
+  // @ts-expect-error the path parameters are required
+  toQuery(client, 'styles');
+  // @ts-expect-error not an operation
+  toQuery(client, 'nope');
 
   const file = await client.download();
   assert<Equal<typeof file.data, Blob>>();

@@ -46,12 +46,16 @@ interface Result {
   text: string;
 }
 
+/** What sends the requests of a generated client. */
+export type ClientKind = 'fetch' | 'axios';
+
 /** Renders types and the request table of operations. */
 export class OperationRenderer {
   constructor(
     private readonly document: Document,
     private readonly resolver: Resolver,
     private readonly schemas: SchemaRenderer,
+    private readonly client: ClientKind,
   ) {}
 
   /** What a media type holds once the client has read or before it has sent it. */
@@ -96,7 +100,7 @@ export class OperationRenderer {
       });
   }
 
-  /** Header names in lower case, as axios lists them. */
+  /** Header names in lower case, as clients list them. */
   private headers({ headers = {} }: Response): string {
     const fields = Object.entries(headers)
       .filter(([name]) => name.toLowerCase() !== 'content-type')
@@ -188,15 +192,19 @@ export class OperationRenderer {
           : 'data?: null',
       ];
       const responsesOf = `Paths.${typeName}.Responses`;
+      const responseType = this.client === 'axios' ? 'AxiosResponse' : 'ApiResponse';
       const resultOf = (texts: string[]) =>
         results
           .map((result, index) => {
-            const headers = this.headers(result.response) && `{ headers: ${responsesOf}.${result.name}Headers }`;
+            const names = `${responsesOf}.${result.name}Headers`;
+            const headers =
+              this.headers(result.response) &&
+              `{ headers: ${this.client === 'axios' ? names : `KnownHeaders<keyof ${names}>`} }`;
             const status = results.length > 1 && /^\d+$/.test(result.status) && `{ status: ${result.status} }`;
-            return [`AxiosResponse<${texts[index]}>`, headers, status].filter(Boolean).join(' & ');
+            return [`${responseType}<${texts[index]}>`, headers, status].filter(Boolean).join(' & ');
           })
           .map((text, _, all) => (all.length > 1 && text.includes(' & ') ? `(${text})` : text))
-          .join(' | ') || 'AxiosResponse<unknown>';
+          .join(' | ') || `${responseType}<unknown>`;
       // With several media types, `accept` picks the type of the response.
       const texts = new Map(
         main.map(({ type }) => [

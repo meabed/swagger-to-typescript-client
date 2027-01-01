@@ -5,14 +5,14 @@ description: The type of a response, the headers and status codes it has, and th
 
 # Responses and types
 
-A call resolves with an axios response. `data` has the type of the successful answer.
+A call resolves with `data`, in the type of the successful answer, and with the `status`, the `headers` and the original `response`.
 
 ```ts
 const response = await client.listPets();
 
 response.data; // Pet[]
 response.status; // 200
-response.headers['x-total-count']; // string | undefined
+response.headers.get('x-total-count'); // string | null, completed from the document
 ```
 
 ## Several successful answers

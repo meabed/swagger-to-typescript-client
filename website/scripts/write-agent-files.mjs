@@ -63,9 +63,9 @@ const list = (prefix) =>
     .join('\n');
 const summary = `# swagger-to-typescript-client
 
-> Generates a typed TypeScript axios client, in one file, from Swagger 2.0 and OpenAPI 3.0, 3.1 and 3.2.
+> Generates a typed TypeScript client, in one file, from Swagger 2.0 and OpenAPI 3.0, 3.1 and 3.2.
 
-The command is \`gen-sdk --swagger <path or URL> --output <folder>\`. Every operation is a method with three arguments: \`client.operation(parameters, body, axiosOptions)\`. Parameters from the path, query, headers and cookies go in one object.
+The command is \`gen-sdk --swagger <path or URL> --output <folder>\`. Every operation is a method with three arguments: \`client.operation(parameters, body, fetchOptions)\`. Parameters from the path, query, headers and cookies go in one object. The client uses the built-in fetch; \`--client axios\` makes one for axios.
 
 ## Start
 

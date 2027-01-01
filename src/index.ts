@@ -3,16 +3,18 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { join, resolve } from 'node:path';
 
 import { load } from './load.ts';
-import { render } from './render.ts';
+import { type ClientKind, render } from './render.ts';
 
 export { load } from './load.ts';
-export { render, type Rendered, type RenderOptions } from './render.ts';
+export { type ClientKind, render, type Rendered, type RenderOptions } from './render.ts';
 
 export interface GenerateOptions {
   /** Path or URL of the OpenAPI or Swagger document, in JSON or YAML. */
   swagger: string;
   /** Folder for the generated files. */
   output: string;
+  /** What sends the requests: the built-in `fetch`, or axios. Defaults to `fetch`. */
+  client?: ClientKind;
   /** Name of the npm package to make. Without it, the output is only `index.ts`. */
   pkg?: string;
   /** Version of the npm package. Defaults to the version in the document. */
@@ -26,7 +28,7 @@ const PACKAGE_NAME = /^(@[a-z0-9~-][a-z0-9._~-]*\/)?[a-z0-9~-][a-z0-9._~-]*$/;
 const VERSION = /^\d+\.\d+\.\d+(-[\w.-]+)?(\+[\w.-]+)?$/;
 
 /** Generates a client from a document, as one source file or as a package that is ready to publish. */
-export async function generate({ swagger, output, pkg, pkgVersion, build = true }: GenerateOptions) {
+export async function generate({ swagger, output, client, pkg, pkgVersion, build = true }: GenerateOptions) {
   if (!swagger) throw new Error('The path or URL of the document is required.');
   if (!output) throw new Error('The output path is required.');
   if (pkg !== undefined && !PACKAGE_NAME.test(pkg)) {
@@ -42,6 +44,7 @@ export async function generate({ swagger, output, pkg, pkgVersion, build = true 
 
   const document = await load(swagger);
   const { code, operationCount, schemaCount } = render(document, {
+    client,
     sourceUrl: /^https?:/i.test(swagger) ? swagger : undefined,
   });
 
@@ -49,7 +52,8 @@ export async function generate({ swagger, output, pkg, pkgVersion, build = true 
   writeFileSync(sourceFile, code);
   if (pkg) {
     const { info = {} } = document as { info?: { version?: string; description?: string } };
-    writePackage(folder, pkg, pkgVersion || toVersion(`${info.version ?? ''}`), info.description);
+    const version = pkgVersion || toVersion(`${info.version ?? ''}`);
+    writePackage(folder, pkg, version, info.description, client === 'axios');
     writeFileSync(join(sourceFolder, 'swagger.json'), `${JSON.stringify(document, null, 2)}\n`);
     if (build) buildPackage(folder);
   }
@@ -69,10 +73,11 @@ function toVersion(text: string): string {
   return [major, minor, patch].map(Number).join('.');
 }
 
-function writePackage(folder: string, name: string, version: string, description = '') {
+function writePackage(folder: string, name: string, version: string, description = '', usesAxios = false) {
   const file = join(folder, 'package.json');
   // Fields that you add, such as `publishConfig`, survive the next generation.
   const own = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {};
+  const { axios: _axios, ...dependencies } = own.dependencies ?? {};
   const manifest = {
     ...own,
     name,
@@ -86,7 +91,7 @@ function writePackage(folder: string, name: string, version: string, description
       build: `tsc -p tsconfig.json && node -e "require('fs').copyFileSync('src/swagger.json', 'dist/swagger.json')"`,
       prepack: 'npm run build',
     },
-    dependencies: { ...own.dependencies, axios: '^1.23.0' },
+    dependencies: { ...dependencies, ...(usesAxios && { axios: '^1.23.0' }) },
     devDependencies: { ...own.devDependencies, typescript: '^7.1.2' },
   };
   const compilerOptions = {

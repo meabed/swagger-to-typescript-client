@@ -1,0 +1,58 @@
+---
+title: Axios, ky and other clients
+description: Keep axios with its interceptors, or send the requests with ky or any function that works like fetch.
+---
+
+# Axios, ky and other clients
+
+The client needs no library. If your project has one that you want to keep, there are two ways.
+
+## A client that works like fetch
+
+Pass it as the `fetch` option. With [ky](https://github.com/sindresorhus/ky) you get its retries and hooks:
+
+```ts
+import ky from 'ky';
+
+import { createClient } from './api';
+
+const http = ky.create({ retry: 3, timeout: 10_000, throwHttpErrors: false });
+
+const client = createClient({ fetch: (url, init) => http(url, init) });
+```
+
+Turn off the errors of the library, as `throwHttpErrors` does here. The generated client then reads the error, so that [`isOperationError`](/guide/errors) works.
+
+## Axios
+
+Generate with `--client axios`, and install axios:
+
+```sh
+npx gen-sdk --swagger ./openapi.yaml --output ./src/api --client axios
+npm install axios
+```
+
+Operations, types, `security`, `servers` and `isOperationError` are the same. These parts differ:
+
+|                    | `fetch`                                 | `axios`                                   |
+| ------------------ | --------------------------------------- | ----------------------------------------- |
+| Size in a browser  | about 3 KB                              | about 26 KB, with axios                   |
+| Options            | those of `fetch`                        | those of axios, such as `timeout`         |
+| A response         | `data`, `status`, `headers`, `response` | an `AxiosResponse`                        |
+| A response header  | `headers.get('x-total-count')`          | `headers['x-total-count']`                |
+| An error           | `ApiError`                              | `AxiosError`                              |
+| To change requests | the `fetch` option                      | interceptors, on `client.__axiosInstance` |
+
+```ts
+import { createClient } from './api-axios';
+
+const client = createClient({ timeout: 10_000, security: { token: 'my-token' } });
+
+client.__axiosInstance.interceptors.response.use((response) => {
+  console.log(response.config.url, response.status);
+  return response;
+});
+
+const response = await client.listPets();
+console.log(response.headers['x-total-count']);
+```

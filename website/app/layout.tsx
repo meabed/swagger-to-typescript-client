@@ -11,8 +11,7 @@ import './globals.css';
 const sans = Instrument_Sans({ subsets: ['latin'], variable: '--font-sans' });
 const mono = JetBrains_Mono({ subsets: ['latin'], variable: '--font-code' });
 
-const description =
-  'Generate a typed TypeScript axios client from Swagger 2.0 and OpenAPI 3.0, 3.1 and 3.2, in one file.';
+const description = 'Generate a typed TypeScript client from Swagger 2.0 and OpenAPI 3.0, 3.1 and 3.2, in one file.';
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://swagger-to-typescript-client.vercel.app'),

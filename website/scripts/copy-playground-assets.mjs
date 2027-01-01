@@ -1,4 +1,4 @@
-// Puts what the playground's editor loads into public/playground: Monaco, and the type declarations of axios.
+// Puts what the playground's editor loads into public/playground, and the examples into one file.
 import { cpSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -24,8 +24,6 @@ cpSync(join(folderOf('monaco-editor'), 'min/vs'), join(target, 'vs'), {
   // Translations of the editor's own menus; the site is in English.
   filter: (path) => !path.replaceAll('\\', '/').endsWith('/nls/lang'),
 });
-const axios = readFileSync(join(folderOf('axios'), 'index.d.ts'), 'utf8');
-writeFileSync(join(target, 'types.json'), JSON.stringify({ 'node_modules/axios/index.d.ts': axios }));
 
 const examples = ['pets', 'assistant', 'orders'].map((name) => {
   const text = readFileSync(join(root, `lib/${name}.yaml`), 'utf8');

@@ -38,11 +38,15 @@ describe('gen-sdk', () => {
     const manifest = JSON.parse(read('sdk/package.json'));
     expect(manifest).toMatchObject({ name: '@company/pet-sdk', version: '1.0.9' });
     writeFileSync(join(root, 'sdk/package.json'), JSON.stringify({ ...manifest, publishConfig: { access: 'public' } }));
-    expect(await gen([...args, '-e', '2.0.0', '--no-build'])).toMatchObject({ code: 0 });
+    expect(manifest.dependencies).toEqual({});
+    expect(await gen([...args, '-e', '2.0.0', '--no-build', '-c', 'axios'])).toMatchObject({ code: 0 });
     expect(JSON.parse(read('sdk/package.json'))).toMatchObject({
       version: '2.0.0',
       publishConfig: { access: 'public' },
+      dependencies: { axios: expect.any(String) },
     });
+    await gen([...args, '--no-build']);
+    expect(JSON.parse(read('sdk/package.json')).dependencies).toEqual({});
   }, 120_000);
 
   test('writes only index.ts without a package name', async () => {

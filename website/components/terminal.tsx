@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useAnimateInView } from './use-in-view';
 
 const LINES = [
-  { command: 'npm install -D swagger-to-typescript-client && npm install axios' },
+  { command: 'npm install -D swagger-to-typescript-client' },
   { command: 'npx gen-sdk --swagger https://petstore3.swagger.io/api/v3/openapi.json --output ./src/api' },
   { output: '✔ Generated 19 operations and 6 schemas in src/api/index.ts' },
   { command: 'ls src/api' },

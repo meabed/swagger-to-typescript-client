@@ -1,6 +1,6 @@
 ---
 title: 'swagger-to-typescript-client: a typed client from any OpenAPI document'
-description: Generate a typed TypeScript axios client from Swagger 2.0 and OpenAPI 3.0, 3.1 and 3.2, in one file.
+description: Generate a typed TypeScript client from Swagger 2.0 and OpenAPI 3.0, 3.1 and 3.2, in one file.
 ---
 
 import { Tabs } from 'nextra/components';
@@ -14,7 +14,7 @@ import { Terminal } from '../components/terminal';
 
 <div className='home-lead'>
 
-One command turns Swagger 2.0 or OpenAPI 3.0, 3.1 and 3.2 into one TypeScript file on axios. Every parameter, body, response and error has its type.
+One command turns Swagger 2.0 or OpenAPI 3.0, 3.1 and 3.2 into one TypeScript file on the built-in `fetch`. Every parameter, body, response and error has its type.
 
 </div>
 
@@ -32,7 +32,7 @@ One command turns Swagger 2.0 or OpenAPI 3.0, 3.1 and 3.2 into one TypeScript fi
 
 <div className='home-lead'>
 
-Read a local file or a URL, in JSON or YAML. The result is one `index.ts` that you can read, commit and debug. Its only dependency is axios.
+Read a local file or a URL, in JSON or YAML. The result is one `index.ts` that you can read, commit and debug. It has no dependencies, and adds about 3 KB to a browser bundle.
 
 </div>
 </div>
@@ -46,7 +46,7 @@ Read a local file or a URL, in JSON or YAML. The result is one `index.ts` that y
 ## The parts of an API that are usually left to you
 
 <div className='home-media'>
-<Tabs items={['Calls', 'Errors', 'Credentials', 'Files', 'Streams', 'Types']}>
+<Tabs items={['Calls', 'Errors', 'Credentials', 'Files', 'Streams', 'SWR and TanStack', 'Types']}>
 <Tabs.Tab>
 Path, query, header and cookie parameters go in one object. Each one is written the way the document says.
 
@@ -110,6 +110,19 @@ const { data } = await assistant.watchEvents();
 for await (const event of data) {
   console.log(event.type, event.at);
 }
+```
+
+</Tabs.Tab>
+<Tabs.Tab>
+`toQuery` gives the key and the function that libraries for caching ask for. Nothing of them is in your client.
+
+```tsx
+import { useQuery } from '@tanstack/react-query';
+
+import { toQuery } from './api';
+import { client } from './client';
+
+const usePet = (petId: number) => useQuery(toQuery(client, 'getPet', { petId }));
 ```
 
 </Tabs.Tab>

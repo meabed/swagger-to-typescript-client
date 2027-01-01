@@ -1,0 +1,57 @@
+---
+title: Request options
+description: Headers, timeouts, cancellation, retries and your own fetch function, for one request or for the whole client.
+---
+
+# Request options
+
+The client uses the built-in `fetch`. `createClient` and the last argument of a call take [the options of `fetch`](https://developer.mozilla.org/en-US/docs/Web/API/RequestInit).
+
+```ts
+import { createClient } from './api';
+
+const client = createClient({ credentials: 'include', headers: { 'X-App': 'shop' } });
+
+await client.listPets(null, null, { headers: { 'X-Trace': '42' }, cache: 'no-store' });
+```
+
+The generator adds no defaults of its own. There is no timeout unless you set one.
+
+## Cancel, or set a timeout
+
+```ts
+const controller = new AbortController();
+const request = client.listPets(null, null, { signal: controller.signal });
+controller.abort();
+
+await client.getPet({ petId: 1 }, null, { signal: AbortSignal.timeout(5000) });
+```
+
+## Your own fetch function
+
+Every request goes through the `fetch` option. Wrap the built-in one to log, retry or refresh a token. This one tries again once after `503`:
+
+```ts
+import { createClient } from './api';
+
+const client = createClient({
+  fetch: async (url, init) => {
+    const response = await fetch(url, init);
+    return response.status === 503 ? fetch(url, init) : response;
+  },
+});
+```
+
+[Another client](/guide/other-clients) that works like `fetch` fits here too.
+
+## Test without a server
+
+The code under test uses the real client, and your function answers:
+
+```ts
+import { createClient, type Pet } from './api';
+
+const pet: Pet = { id: 1, kind: 'cat', name: 'Miso', status: 'available', lives: 9 };
+
+const client = createClient({ fetch: async () => Response.json(pet) });
+```

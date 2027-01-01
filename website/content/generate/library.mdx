@@ -17,7 +17,7 @@ const { file, operationCount, schemaCount } = await generate({
 console.log(`${file}: ${operationCount} operations, ${schemaCount} schemas`);
 ```
 
-It also takes `pkg`, `pkgVersion` and `build`, and throws an `Error` that says what is wrong with the document.
+It also takes `client`, `pkg`, `pkgVersion` and `build`, and throws an `Error` that says what is wrong with the document.
 
 ## Render without files
 
@@ -29,7 +29,7 @@ import { render } from 'swagger-to-typescript-client/render';
 const { code } = render(document, { sourceUrl: 'https://api.example.com/openapi.json' });
 ```
 
-`sourceUrl` completes relative server URLs. References to other files must be in the document already; `load` from the main entry does that:
+`client: 'axios'` renders the axios client. `sourceUrl` completes relative server URLs. References to other files must be in the document already; `load` from the main entry does that:
 
 ```js
 import { load, render } from 'swagger-to-typescript-client';

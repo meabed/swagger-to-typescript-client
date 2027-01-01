@@ -6,6 +6,7 @@ export default {
   servers: '',
   files: '',
   streaming: '',
-  axios: '',
+  options: '',
+  'other-clients': '',
   react: '',
 };

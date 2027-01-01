@@ -11,3 +11,4 @@ out
 next-env.d.ts
 website/generated
 website/public/playground
+*.tsbuildinfo

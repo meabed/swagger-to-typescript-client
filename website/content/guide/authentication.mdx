@@ -43,4 +43,4 @@ const client = createClient({ security: { token: getToken } });
 
 Only the ones that an operation asks for. If it accepts several alternatives, the client uses the first one that you have all credentials for. An operation with `security: []` gets none.
 
-A certificate for mutual TLS belongs to the connection, not to the request. Pass an `httpsAgent` in the [axios options](/guide/axios).
+A certificate for mutual TLS belongs to the connection, not to the request. Set it in [your own `fetch`](/guide/options), or in the `httpsAgent` of the [axios client](/guide/other-clients).

@@ -11,7 +11,7 @@ Each operation is a method with the same three arguments.
 await client.uploadPhoto(
   { petId: 1 }, // parameters, from the path, query, headers and cookies
   { photo: new Blob(['...']) }, // body
-  { timeout: 5000 }, // options for axios
+  { signal: AbortSignal.timeout(5000) }, // options for the request
 );
 ```
 

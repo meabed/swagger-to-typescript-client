@@ -69,7 +69,6 @@ export function openInStackBlitz(text: string, code: string) {
       generate: 'gen-sdk --swagger ./openapi.yaml --output ./generated',
       start: 'npm run generate && tsx main.ts',
     },
-    dependencies: { axios: 'latest' },
     devDependencies: { 'swagger-to-typescript-client': 'latest', tsx: 'latest' },
   };
   const compilerOptions = {
@@ -81,7 +80,7 @@ export function openInStackBlitz(text: string, code: string) {
   };
   const fields = {
     'project[title]': 'swagger-to-typescript-client playground',
-    'project[description]': 'A typed axios client generated from an OpenAPI document',
+    'project[description]': 'A typed client generated from an OpenAPI document',
     'project[template]': 'node',
     'project[files][package.json]': JSON.stringify(manifest, null, 2),
     'project[files][tsconfig.json]': JSON.stringify({ compilerOptions }, null, 2),

@@ -4,7 +4,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 
-import { generate } from '../src/index.ts';
+import { type ClientKind, generate } from '../src/index.ts';
 
 const GITHUB = 'https://raw.githubusercontent.com';
 const DOCUMENTS = {
@@ -22,22 +22,26 @@ const DOCUMENTS = {
 const run = promisify(execFile);
 const tsc = join(import.meta.dirname, '../node_modules/typescript/bin/tsc');
 
-const results = await Promise.all(
-  Object.entries(DOCUMENTS).map(async ([name, swagger]) => {
-    const output = join(import.meta.dirname, 'output/real-world', name);
-    mkdirSync(output, { recursive: true });
-    try {
-      const { operationCount, schemaCount, file } = await generate({ swagger, output });
-      const config = `${output}.tsconfig.json`;
-      writeFileSync(config, JSON.stringify({ extends: '../../tsconfig.usage.json', files: [file] }));
-      await run('node', [tsc, '-p', config], { maxBuffer: 1e8 });
-      console.log(`✔ ${name}: ${operationCount} operations, ${schemaCount} schemas`);
-      return true;
-    } catch (error) {
-      const { stdout, message } = error as Error & { stdout?: string };
-      console.error(`✖ ${name}: ${(stdout || message).slice(0, 600)}`);
-      return false;
-    }
-  }),
-);
+const check = (client: ClientKind) =>
+  Promise.all(
+    Object.entries(DOCUMENTS).map(async ([name, swagger]) => {
+      const output = join(import.meta.dirname, 'output/real-world', client, name);
+      mkdirSync(output, { recursive: true });
+      try {
+        const { operationCount, schemaCount, file } = await generate({ swagger, output, client });
+        const config = `${output}.tsconfig.json`;
+        writeFileSync(config, JSON.stringify({ extends: '../../../tsconfig.usage.json', files: [file] }));
+        await run('node', [tsc, '-p', config], { maxBuffer: 1e8 });
+        console.log(`✔ ${client} ${name}: ${operationCount} operations, ${schemaCount} schemas`);
+        return true;
+      } catch (error) {
+        const { stdout, message } = error as Error & { stdout?: string };
+        console.error(`✖ ${client} ${name}: ${(stdout || message).slice(0, 600)}`);
+        return false;
+      }
+    }),
+  );
+
+// One after the other: each starts a type checker per document.
+const results = [...(await check('fetch')), ...(await check('axios'))];
 process.exitCode = results.every(Boolean) ? 0 : 1;

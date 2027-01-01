@@ -2,9 +2,9 @@
  * The part of every generated client that does not depend on the document.
  * It is kept as text, without backticks or template expressions, so that the generator also runs in a browser.
  */
-export const RUNTIME = String.raw`
+export const CORE = String.raw`
 type Json = Record<string, unknown>;
-type Credential<T> = T | (() => T | Promise<T>);
+export type Credential<T> = T | (() => T | Promise<T>);
 type RequestParameter = {
   key: string;
   name?: string;
@@ -30,56 +30,16 @@ type Operation = {
 };
 type SecurityScheme = { type: string; in?: string; name?: string; scheme?: string };
 
-/** Axios options of one request. */
-export interface RequestConfig<Accept extends string = string> extends AxiosRequestConfig {
-  /** The media type of the response, for an operation that has several. */
-  accept?: Accept;
-  /** The media type of the body, for an operation that has several. */
-  contentType?: string;
-}
-
-type ErrorResponse<Status extends number, Data> = AxiosResponse<Data> & { status: Status };
-
-/**
- * Whether an error is an answer of the API to this operation. Afterwards "error.response.status"
- * tells which type "error.response.data" has.
- */
-export function isOperationError<Name extends keyof OperationErrors>(
-  _operation: Name,
-  error: unknown,
-): error is AxiosError & { response: OperationErrors[Name] } {
-  return axios.isAxiosError(error) && error.response !== undefined;
-}
-
-/** Axios options of every request, and the credentials of the API. */
-export interface ClientConfig extends CreateAxiosDefaults {
-  /** Credentials by security scheme. A function runs for each request, so it can return a fresh token. */
-  security?: Security;
-}
-
-/** Creates a client. Without a "baseURL" it calls the first server of the API. */
-export function createClient({ security = {}, ...defaults }: ClientConfig = {}): Client {
-  const instance = axios.create({ baseURL: DEFAULT_SERVER, ...defaults });
-  const call = (operation: Operation) => async (parameters?: Json | null, data?: unknown, config: RequestConfig = {}) => {
-    const request = await buildRequest(operation, parameters ?? {}, data, config, security as Json);
-    const reads = operation.reads?.[config.accept ?? operation.accept ?? ''];
-    if (!reads || config.responseType) return instance.request(request);
-    return reads === 'blob' ? requestBlob(instance, request) : requestStream(instance, request, reads);
-  };
-  return {
-    ...Object.fromEntries(Object.entries(operations).map(([name, operation]) => [name, call(operation)])),
-    __axiosInstance: instance,
-  } as unknown as Client;
-}
+type Media = { accept: string | undefined; contentType: string | undefined };
+type BuiltRequest = { method: string; url: string; headers: Record<string, string>; body: unknown };
 
 async function buildRequest(
   operation: Operation,
   parameters: Json,
   data: unknown,
-  options: RequestConfig,
+  { accept = operation.accept, contentType: type = operation.type ?? '' }: Media,
   security: Json,
-): Promise<AxiosRequestConfig> {
-  const { accept = operation.accept, contentType, ...config } = options;
+): Promise<BuiltRequest> {
   const query: string[] = [];
   const headers: Record<string, string> = {};
   const cookies: string[] = [];
@@ -110,29 +70,26 @@ async function buildRequest(
 
   const credentials = await resolveCredentials(operation.security ?? [], security);
   for (const [scheme, credential] of credentials) {
-    if (scheme.type !== 'apiKey') headers.Authorization = toAuthorization(scheme, credential);
+    if (scheme.type !== 'apiKey') headers['Authorization'] = toAuthorization(scheme, credential);
     else if (scheme.in === 'header') headers[scheme.name!] = String(credential);
     else if (scheme.in === 'query') query.push(encode(scheme.name!) + '=' + encode(credential));
     else cookies.push(scheme.name + '=' + credential);
   }
   // A browser sends its own cookies, and does not let a page set them here.
-  if (cookies.length && typeof document === 'undefined') headers.Cookie = cookies.join('; ');
-  if (accept) headers.Accept = accept;
+  if (cookies.length && typeof document === 'undefined') headers['Cookie'] = cookies.join('; ');
+  if (accept) headers['Accept'] = accept;
 
-  const merged = AxiosHeaders.from(headers).set(AxiosHeaders.from(config.headers as Record<string, string>));
-  const type = String(merged.get('Content-Type') ?? contentType ?? operation.type ?? '');
   const body = encodeBody(data, type, operation.encodings?.[type]);
-  // Axios writes the boundary of a multipart body into the header itself.
-  if (body instanceof FormData) merged.delete('Content-Type');
-  else if (body !== undefined && body !== null && type && type !== '*/*') merged.set('Content-Type', type);
+  // The boundary of a multipart body is written when it is sent.
+  const isSent = body !== undefined && body !== null && !(body instanceof FormData);
+  if (isSent && type && type !== '*/*') headers['Content-Type'] = type;
 
   const url = (operation.server ?? '') + path;
   return {
-    ...config,
     method: operation.method,
     url: query.length ? url + (url.includes('?') ? '&' : '?') + query.join('&') : url,
-    data: body,
-    headers: merged,
+    headers,
+    body,
   };
 }
 
@@ -219,13 +176,14 @@ function toFormData(data: Json, encoding: Record<string, Encoding>): FormData {
 async function resolveCredentials(alternatives: string[][], security: Json): Promise<[SecurityScheme, unknown][]> {
   const names = alternatives.find((schemes) => schemes.every((name) => security[name] !== undefined)) ?? [];
   return Promise.all(
-    names
-      .filter((name) => securitySchemes[name])
-      .map(async (name): Promise<[SecurityScheme, unknown]> => {
-        const credential = security[name];
-        return [securitySchemes[name], typeof credential === 'function' ? await credential() : credential];
-      }),
-  );
+    names.flatMap((name) => {
+      const scheme = securitySchemes[name];
+      const credential = security[name];
+      const read = async (): Promise<[SecurityScheme, unknown][]> =>
+        scheme ? [[scheme, typeof credential === 'function' ? await credential() : credential]] : [];
+      return read();
+    }),
+  ).then((found) => found.flat());
 }
 
 function toAuthorization({ scheme = 'bearer' }: SecurityScheme, credential: unknown): string {
@@ -243,36 +201,6 @@ const parseText = (text: string): unknown => {
     return text;
   }
 };
-
-/** Axios has no blobs in Node.js, so the bytes become one here. An error keeps its parsed body. */
-function requestBlob(instance: AxiosInstance, request: AxiosRequestConfig) {
-  return instance.request({
-    ...request,
-    responseType: 'arraybuffer',
-    transformResponse: (data, headers, status) => {
-      const isBytes = data instanceof ArrayBuffer || ArrayBuffer.isView(data);
-      if (!isBytes) return data;
-      if (status && status >= 400) return parseText(new TextDecoder().decode(data as ArrayBuffer));
-      return new Blob([data as ArrayBuffer], { type: String(headers['content-type'] ?? '') });
-    },
-  });
-}
-
-async function requestStream(instance: AxiosInstance, request: AxiosRequestConfig, format: string) {
-  try {
-    // Only fetch streams in a browser. An adapter of your own stays.
-    const adapter = Array.isArray(instance.defaults.adapter) ? 'fetch' : instance.defaults.adapter;
-    const response = await instance.request({ adapter, ...request, responseType: 'stream' });
-    return { ...response, data: format === 'events' ? readEvents(response.data) : readLines(response.data) };
-  } catch (error) {
-    if (axios.isAxiosError(error) && error.response) {
-      let text = '';
-      for await (const chunk of readChunks(error.response.data)) text += chunk;
-      error.response.data = parseText(text);
-    }
-    throw error;
-  }
-}
 
 async function* readChunks(source: any): AsyncGenerator<string> {
   if (!source || typeof source === 'string') return yield source ?? '';
@@ -317,11 +245,221 @@ async function* readEvents(source: unknown): AsyncGenerator<ServerSentEvent> {
       event = {};
       continue;
     }
-    const [, field, value] = /^([^:]*):? ?(.*)$/s.exec(line)!;
+    const [, field, value = ''] = /^([^:]*):? ?(.*)$/s.exec(line) ?? [];
     if (field === 'data') event.data = event.data === undefined ? value : event.data + '\n' + value;
     else if (field === 'retry') event.retry = Number(value);
     else if (field === 'event' || field === 'id') event[field] = value;
   }
   if (event.data !== undefined) yield event as ServerSentEvent;
+}
+
+type OperationName = Exclude<keyof Client, '__axiosInstance'>;
+
+/**
+ * A key and a function for libraries that cache requests, such as TanStack Query and SWR.
+ * The key starts with the name of the operation.
+ */
+export function toQuery<Name extends OperationName>(client: Client, name: Name, ...args: Parameters<Client[Name]>) {
+  const [parameters, data, config] = args as [Json?, unknown?, RequestConfig?];
+  const call = client[name] as unknown as (...args: unknown[]) => Promise<{ data: unknown }>;
+  return {
+    queryKey: [name, parameters ?? {}, ...(data === undefined || data === null ? [] : [data])] as const,
+    queryFn: async ({ signal = config?.signal as AbortSignal | undefined }: { signal?: AbortSignal | undefined } = {}) =>
+      (await call(parameters, data, { ...config, signal })).data as Awaited<ReturnType<Client[Name]>>['data'],
+  };
+}
+`;
+
+export const FETCH = String.raw`
+/** An answer of the API. */
+export interface ApiResponse<Data> {
+  data: Data;
+  status: number;
+  headers: Headers;
+  /** The original response. Its body is already read. */
+  response: Response;
+}
+/** Headers that complete the names in the document. */
+export interface KnownHeaders<Name extends string> extends Headers {
+  get(name: Name | (string & {})): string | null;
+}
+type ErrorResponse<Status extends number, Data> = ApiResponse<Data> & { status: Status };
+
+/** The API answered with an error status. */
+export class ApiError extends Error {
+  readonly response: ApiResponse<unknown>;
+  constructor(response: ApiResponse<unknown>) {
+    super('The API answered with status ' + response.status);
+    this.name = 'ApiError';
+    this.response = response;
+  }
+}
+
+/**
+ * Whether an error is an answer of the API to this operation. Afterwards "error.response.status"
+ * tells which type "error.response.data" has.
+ */
+export function isOperationError<Name extends keyof OperationErrors>(
+  _operation: Name,
+  error: unknown,
+): error is ApiError & { response: OperationErrors[Name] } {
+  return error instanceof ApiError;
+}
+
+type FetchOptions = Omit<RequestInit, 'method' | 'body'>;
+
+/** Options of one request: those of fetch, such as "signal" and "headers". */
+export interface RequestConfig<Accept extends string = string> extends FetchOptions {
+  /** The media type of the response, for an operation that has several. */
+  accept?: Accept | undefined;
+  /** The media type of the body, for an operation that has several. */
+  contentType?: string | undefined;
+}
+
+/** The server, the credentials, and options of fetch for every request. */
+export interface ClientConfig extends FetchOptions {
+  /** Defaults to the first server of the API. */
+  baseURL?: string | undefined;
+  /** Credentials by security scheme. A function runs for each request, so it can return a fresh token. */
+  security?: Security | undefined;
+  /** Sends the requests. Wrap the global fetch to log or retry, or pass another client that works like it. */
+  fetch?: ((url: string, init: RequestInit) => Promise<Response>) | undefined;
+}
+
+/** Creates a client. Without a "baseURL" it calls the first server of the API. */
+export function createClient({
+  baseURL = DEFAULT_SERVER ?? '',
+  security = {},
+  fetch: send = (url, init) => fetch(url, init),
+  ...defaults
+}: ClientConfig = {}): Client {
+  const call = (operation: Operation) => async (parameters?: Json | null, data?: unknown, config: RequestConfig = {}) => {
+    const { accept = operation.accept, contentType, headers: ownHeaders, ...options } = config;
+    const own = new Headers(defaults.headers);
+    new Headers(ownHeaders).forEach((value, name) => own.set(name, value));
+    const media = { accept, contentType: own.get('Content-Type') ?? contentType };
+    const { method, url, headers: built, body } = await buildRequest(operation, parameters ?? {}, data, media, security as Json);
+    const headers = new Headers(built);
+    own.forEach((value, name) => headers.set(name, value));
+    if (body instanceof FormData) headers.delete('Content-Type');
+
+    const response = await send(/^([a-z][a-z\d+.-]*:)?\/\//i.test(url) ? url : baseURL.replace(/\/$/, '') + url, {
+      ...defaults,
+      ...options,
+      method,
+      headers,
+      ...(body !== undefined && body !== null && { body: toBodyInit(body) }),
+    });
+    const answer = {
+      data: await readBody(response, accept, response.ok ? operation.reads?.[accept ?? ''] : undefined),
+      status: response.status,
+      headers: response.headers,
+      response,
+    };
+    if (!response.ok) throw new ApiError(answer);
+    return answer;
+  };
+  return Object.fromEntries(
+    Object.entries(operations).map(([name, operation]) => [name, call(operation)]),
+  ) as unknown as Client;
+}
+
+// By name, since not every platform has all of these.
+const isBodyInit = (body: unknown) =>
+  typeof body === 'string' ||
+  ArrayBuffer.isView(body) ||
+  /^\[object (Blob|File|FormData|URLSearchParams|ArrayBuffer|ReadableStream)\]$/.test(Object.prototype.toString.call(body));
+const toBodyInit = (body: unknown) => (isBodyInit(body) ? body : JSON.stringify(body)) as string;
+
+async function readBody(response: Response, accept = '', reads?: string): Promise<unknown> {
+  if (reads === 'blob') return response.blob();
+  if (reads) return reads === 'events' ? readEvents(response.body) : readLines(response.body);
+  const text = await response.text();
+  // Some servers send JSON with the wrong type, or without one.
+  const isParsed = isJson(response.headers.get('Content-Type') ?? '') || isJson(accept);
+  if (!text && (isParsed || response.status === 204)) return undefined;
+  return isParsed ? parseText(text) : text;
+}
+`;
+
+export const AXIOS = String.raw`
+/** Axios options of one request. */
+export interface RequestConfig<Accept extends string = string> extends AxiosRequestConfig {
+  /** The media type of the response, for an operation that has several. */
+  accept?: Accept | undefined;
+  /** The media type of the body, for an operation that has several. */
+  contentType?: string | undefined;
+}
+
+type ErrorResponse<Status extends number, Data> = AxiosResponse<Data> & { status: Status };
+
+/**
+ * Whether an error is an answer of the API to this operation. Afterwards "error.response.status"
+ * tells which type "error.response.data" has.
+ */
+export function isOperationError<Name extends keyof OperationErrors>(
+  _operation: Name,
+  error: unknown,
+): error is AxiosError & { response: OperationErrors[Name] } {
+  return axios.isAxiosError(error) && error.response !== undefined;
+}
+
+/** Axios options of every request, and the credentials of the API. */
+export interface ClientConfig extends CreateAxiosDefaults {
+  /** Credentials by security scheme. A function runs for each request, so it can return a fresh token. */
+  security?: Security | undefined;
+}
+
+/** Creates a client. Without a "baseURL" it calls the first server of the API. */
+export function createClient({ security = {}, ...defaults }: ClientConfig = {}): Client {
+  const instance = axios.create({ ...(DEFAULT_SERVER && { baseURL: DEFAULT_SERVER }), ...defaults });
+  const call = (operation: Operation) => async (parameters?: Json | null, data?: unknown, options: RequestConfig = {}) => {
+    const { accept = operation.accept, contentType, ...config } = options;
+    const own = AxiosHeaders.from(config.headers as Record<string, string>);
+    const ownType = own.get('Content-Type');
+    const media = { accept, contentType: ownType ? String(ownType) : contentType };
+    const { body, headers: built, ...target } = await buildRequest(operation, parameters ?? {}, data, media, security as Json);
+    const headers = AxiosHeaders.from(built).set(own);
+    if (body instanceof FormData) headers.delete('Content-Type');
+    const request: AxiosRequestConfig = { ...config, ...target, data: body, headers };
+
+    const reads = operation.reads?.[accept ?? ''];
+    if (!reads || config.responseType) return instance.request(request);
+    return reads === 'blob' ? requestBlob(instance, request) : requestStream(instance, request, reads);
+  };
+  return {
+    ...Object.fromEntries(Object.entries(operations).map(([name, operation]) => [name, call(operation)])),
+    __axiosInstance: instance,
+  } as unknown as Client;
+}
+
+/** Axios has no blobs in Node.js, so the bytes become one here. An error keeps its parsed body. */
+function requestBlob(instance: AxiosInstance, request: AxiosRequestConfig) {
+  return instance.request({
+    ...request,
+    responseType: 'arraybuffer',
+    transformResponse: (data, headers, status) => {
+      const isBytes = data instanceof ArrayBuffer || ArrayBuffer.isView(data);
+      if (!isBytes) return data;
+      if (status && status >= 400) return parseText(new TextDecoder().decode(data as ArrayBuffer));
+      return new Blob([data as ArrayBuffer], { type: String(headers['content-type'] ?? '') });
+    },
+  });
+}
+
+async function requestStream(instance: AxiosInstance, request: AxiosRequestConfig, format: string) {
+  try {
+    // Only fetch streams in a browser. An adapter of your own stays.
+    const adapter = Array.isArray(instance.defaults.adapter) ? 'fetch' : instance.defaults.adapter;
+    const response = await instance.request({ ...(adapter && { adapter }), ...request, responseType: 'stream' });
+    return { ...response, data: format === 'events' ? readEvents(response.data) : readLines(response.data) };
+  } catch (error) {
+    if (axios.isAxiosError(error) && error.response) {
+      let text = '';
+      for await (const chunk of readChunks(error.response.data)) text += chunk;
+      error.response.data = parseText(text);
+    }
+    throw error;
+  }
 }
 `;

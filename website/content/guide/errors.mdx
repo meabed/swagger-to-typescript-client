@@ -5,7 +5,7 @@ description: Catch the error answers of an operation with their exact types.
 
 # Errors
 
-A call rejects when the API answers with an error status, as axios always does. `isOperationError` gives that answer the types of the document:
+A call rejects with an `ApiError` when the API answers with an error status. `isOperationError` gives that answer the types of the document:
 
 ```ts
 import { isOperationError } from './api';
@@ -26,10 +26,16 @@ try {
 
 ## Errors without an exception
 
-Axios has an option for it. The type of `data` is still the successful one, so check the status first:
+Turn the ones that you expect into a value:
 
 ```ts
-const response = await client.getPet({ petId: 1 }, null, { validateStatus: () => true });
+import { isOperationError } from './api';
 
-if (response.status === 200) console.log(response.data.name);
+const pet = await client
+  .getPet({ petId: 1 })
+  .then(({ data }) => data)
+  .catch((error: unknown) => {
+    if (isOperationError('getPet', error) && error.response.status === 404) return undefined;
+    throw error;
+  });
 ```

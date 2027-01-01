@@ -1,44 +1,42 @@
-import type { AxiosResponse, InternalAxiosRequestConfig } from 'axios';
-
 import { isObject } from '../../../src/document';
 import { isBinary } from '../../../src/schema';
 import type { Api } from './operations';
 import { sample } from './sample';
 
 /** Answers a request with made-up data for its operation. What the request sends comes back where the names match. */
-export function answer({ resolver, endpoints }: Api, config: InternalAxiosRequestConfig): AxiosResponse {
-  const respond = (status: number, statusText: string, data: unknown, type = 'application/json') =>
-    ({ status, statusText, data, config, headers: { 'content-type': type }, request: undefined }) as AxiosResponse;
+export function answer({ resolver, endpoints }: Api, url: string, init: RequestInit): Response {
+  const respond = (status: number, body: string | Uint8Array<ArrayBuffer> | null, type = 'application/json') =>
+    new Response(body, { status, headers: body === null ? {} : { 'content-type': type } });
 
-  const [path, query = ''] = (config.url ?? '').split('?');
+  const [path, query = ''] = url.split('?');
   const found = endpoints
-    .filter(({ method }) => method === config.method?.toUpperCase())
+    .filter(({ method }) => method === init.method)
     .map((endpoint) => ({ endpoint, values: match(endpoint.path.split(/[?#]/)[0], path) }))
     .find(({ values }) => values);
-  if (!found?.values) return respond(404, 'Not Found', JSON.stringify({ message: 'No operation has this path.' }));
+  if (!found?.values) return respond(404, JSON.stringify({ message: 'No operation has this path.' }));
 
   const responses = Object.entries(found.endpoint.operation.responses ?? {});
   const [status, source] = responses.find(([key]) => key.startsWith('2')) ??
     responses.find(([key]) => key === 'default') ?? ['200', {}];
   const { content = {} } = resolver.follow(source);
-  const accept = String(config.headers.Accept ?? '');
+  const accept = new Headers(init.headers).get('accept') ?? '';
   const type = content[accept] ? accept : Object.keys(content)[0];
   const code = Number(status) || 200;
-  if (!type) return respond(code, 'OK', '');
+  if (!type) return respond(code, null);
 
   const media = resolver.follow(content[type]);
   const schema = media.itemSchema ?? media.schema;
   const values = (seed: number) => sample(resolver, schema, { hidden: 'writeOnly' }, 'value', seed);
   const items = [1, 2, 3].map(values);
-  if (/event-stream/.test(type)) return respond(code, 'OK', items.map(toEvent).join(''), type);
+  if (/event-stream/.test(type)) return respond(code, items.map(toEvent).join(''), type);
   if (/jsonl|ndjson|json-seq/.test(type))
-    return respond(code, 'OK', items.map((item) => `${JSON.stringify(item)}\n`).join(''), type);
-  if (isBinary(schema) || config.responseType === 'arraybuffer')
-    return respond(code, 'OK', new TextEncoder().encode('made-up file'), type);
+    return respond(code, items.map((item) => `${JSON.stringify(item)}\n`).join(''), type);
+  if (isBinary(schema) || /^(image|audio|video)\/|octet-stream|pdf|zip/.test(type))
+    return respond(code, new TextEncoder().encode('made-up file'), type);
 
-  const sent = { ...Object.fromEntries(new URLSearchParams(query)), ...found.values, ...bodyOf(config.data) };
+  const sent = { ...Object.fromEntries(new URLSearchParams(query)), ...found.values, ...bodyOf(init.body) };
   const data = media.example ?? echo(values(1), sent);
-  return respond(code, 'OK', /json|\*/.test(type) ? JSON.stringify(data ?? null) : textOf(data), type);
+  return respond(code, /json|\*/.test(type) ? JSON.stringify(data ?? null) : textOf(data), type);
 }
 
 const textOf = (data: unknown) => (typeof data === 'string' ? data : JSON.stringify(data));

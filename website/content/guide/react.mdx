@@ -1,11 +1,13 @@
 ---
-title: React and other frameworks
-description: Use the client with TanStack Query, SWR, Next.js and server code.
+title: TanStack Query and SWR
+description: Use the client with TanStack Query, SWR and other libraries that cache requests, without generated hooks.
 ---
 
-# React and other frameworks
+# TanStack Query and SWR
 
-The client is plain functions that return promises, so it fits any data library. Create it once, in a module of its own:
+The generated file exports `toQuery`. It returns a key and a function, which is what these libraries ask for. The client depends on none of them, and you need no generated hooks.
+
+Create the client once, in a module of its own:
 
 ```ts filename="client.ts"
 import { createClient } from './api';
@@ -15,36 +17,41 @@ export const client = createClient({ baseURL: '/api' });
 
 ## TanStack Query
 
+Pass the result as the options. The same object fits the versions for Vue, Solid and Svelte.
+
 ```tsx
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import type { Paths, PetInput } from './api';
+import { type Paths, type PetInput, toQuery } from './api';
 import { client } from './client';
 
-export function usePets(filters: Paths.ListPets.Parameters) {
-  return useQuery({
-    queryKey: ['pets', filters],
-    queryFn: async ({ signal }) => (await client.listPets(filters, null, { signal })).data,
-  });
-}
+export const usePets = (filters: Paths.ListPets.Parameters) => useQuery(toQuery(client, 'listPets', filters));
 
 export function useCreatePet() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (pet: PetInput) => client.createPet(null, pet),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['pets'] }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['listPets'] }),
   });
 }
 ```
+
+The key is the name of the operation, its parameters, and its body if it has one. `['listPets']` therefore matches every list. A request stops when TanStack Query cancels it.
+
+Add options of your own beside it: `useQuery({ ...toQuery(client, 'listPets', filters), staleTime: 60_000 })`.
 
 ## SWR
 
 ```tsx
 import useSWR from 'swr';
 
+import { toQuery } from './api';
 import { client } from './client';
 
-export const usePet = (petId: number) => useSWR(['pet', petId], async () => (await client.getPet({ petId })).data);
+export function usePet(petId: number) {
+  const { queryKey, queryFn } = toQuery(client, 'getPet', { petId });
+  return useSWR(queryKey, () => queryFn());
+}
 ```
 
 ## On a server
@@ -58,3 +65,5 @@ export function clientFor(token: string) {
   return createClient({ baseURL: process.env.API_URL, security: { token } });
 }
 ```
+
+In Next.js, the options of its `fetch` go in the last argument of a call, such as `{ next: { revalidate: 60 } }`.

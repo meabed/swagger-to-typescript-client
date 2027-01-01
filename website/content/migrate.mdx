@@ -5,7 +5,7 @@ description: What changed in version 3, and what to change in your code.
 
 # Migrate from version 2
 
-Version 3 is a new generator. Calls have the same shape, `client.operation(parameters, data, config)`, and schema types keep their names under `Components.Schemas`.
+Version 3 is a new generator, and the client uses `fetch` by default. To keep axios, generate with `--client axios`. Calls have the same shape, `client.operation(parameters, data, config)`, and schema types keep their names under `Components.Schemas`.
 
 Before, paths with parameters, all but the first method of a path, and documents of OpenAPI 3.0.4 and later did not work. They do now.
 
@@ -24,11 +24,11 @@ Before, paths with parameters, all but the first method of a path, and documents
 2. Replace `apiEnv`, `apiBaseHost`, `apiPathPrefix`, the variables `API_ENV` and `X_API_HOST`, and their versions on `window` with a `baseURL`. See [servers](/guide/servers).
 3. Import the type `Client` instead of `OperationMethods`.
 4. Import types from the package itself. `dist/api.d.ts` no longer exists.
-5. If you relied on them, set `withCredentials`, `timeout` and `Accept-Encoding` yourself. They are no longer defaults.
+5. If you relied on them and keep axios, set `withCredentials`, `timeout` and `Accept-Encoding` yourself. They are no longer defaults.
 6. Pass tokens in [`security`](/guide/authentication) instead of writing the header by hand.
 
 ```ts
-import { createClient } from './api';
+import { createClient } from './api-axios';
 
 const client = createClient({
   baseURL: 'https://api.example.com/v1',
@@ -39,3 +39,12 @@ const client = createClient({
 ```
 
 Parameters in headers and cookies were sent in the query before. They are now sent where the document says.
+
+## From axios to fetch
+
+Generate without `--client`, and remove axios. Then look for these:
+
+- `timeout` becomes `signal: AbortSignal.timeout(20_000)` on a call, and `withCredentials` becomes `credentials: 'include'`.
+- `response.headers['x-name']` becomes `response.headers.get('x-name')`.
+- Interceptors become the [`fetch` option](/guide/options).
+- `axios.isAxiosError` becomes `isOperationError`, or `error instanceof ApiError`.

@@ -2,7 +2,7 @@
   "name": "swagger-to-typescript-client",
   "version": "0.0.0-development",
   "private": false,
-  "description": "Generate a typed TypeScript axios client from Swagger 2.0 and OpenAPI 3.0, 3.1 and 3.2",
+  "description": "Generate a typed TypeScript client from Swagger 2.0 and OpenAPI 3.0, 3.1 and 3.2",
   "keywords": [
     "api-client",
     "axios",
@@ -66,7 +66,7 @@
     "release": "semantic-release",
     "test": "bun run build && bun test tests",
     "test:real-world": "bun tests/real-world.ts",
-    "typecheck": "bun src/cli.ts -s tests/fixtures/everything.yaml -o tests/output/everything && tsc -p tsconfig.json"
+    "typecheck": "bun src/cli.ts -s tests/fixtures/everything.yaml -o tests/output/everything && bun src/cli.ts -s tests/fixtures/everything.yaml -o tests/output/everything-axios -c axios && tsc -p tsconfig.json"
   },
   "dependencies": {
     "@apidevtools/json-schema-ref-parser": "16.1.15",

@@ -29,7 +29,7 @@ export function loadMonaco(): Promise<typeof Monaco> {
   return loading;
 }
 
-async function configure(monaco: typeof Monaco) {
+function configure(monaco: typeof Monaco) {
   const { typescriptDefaults, ScriptTarget, ModuleKind, ModuleResolutionKind } = monaco.typescript;
   typescriptDefaults.setCompilerOptions({
     strict: true,
@@ -38,14 +38,8 @@ async function configure(monaco: typeof Monaco) {
     moduleResolution: ModuleResolutionKind.NodeJs,
     allowNonTsExtensions: true,
     noErrorTruncation: true,
-    baseUrl: 'file:///',
-    paths: { axios: ['file:///node_modules/axios/index.d.ts'] },
   });
   typescriptDefaults.setEagerModelSync(true);
-  const types: Record<string, string> = await (await fetch('/playground/types.json')).json();
-  typescriptDefaults.setExtraLibs(
-    Object.entries(types).map(([path, content]) => ({ filePath: `file:///${path}`, content })),
-  );
 
   // Monaco's own JSON support starts late and brings a worker; responses only need colors.
   monaco.languages.register({ id: RESPONSE_LANGUAGE });
@@ -181,7 +175,7 @@ export async function responseTypes(monaco: typeof Monaco, code: string) {
   const names = [...code.matchAll(AWAITED)]
     .flatMap(([, target]) => target.replace(/[{}[\]]/g, '').split(','))
     .map((part) => part.split(':').pop()?.trim() ?? '')
-    .filter((name) => /^\w+$/.test(name) && !['status', 'statusText', 'headers', 'config'].includes(name));
+    .filter((name) => /^\w+$/.test(name) && !['status', 'headers', 'response'].includes(name));
   if (!names.length) return [];
 
   const probes = names.map((name, index) => `type Probe${index} = Expand<typeof ${name}>;`);

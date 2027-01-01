@@ -17,6 +17,12 @@ const argv = yargs(hideBin(process.argv))
     description: 'Path or URL of the OpenAPI or Swagger document, in JSON or YAML',
   })
   .option('output', { alias: 'o', type: 'string', description: 'Folder for the generated files' })
+  .option('client', {
+    alias: 'c',
+    choices: ['fetch', 'axios'] as const,
+    default: 'fetch' as const,
+    description: 'What sends the requests. fetch needs no dependency',
+  })
   .option('pkg', {
     alias: 'p',
     type: 'string',
@@ -84,14 +90,14 @@ async function watch(options: GenerateOptions): Promise<never> {
 }
 
 try {
-  const { interactive, watch: isWatching, swagger = '', output = '', pkg, pkgVersion, build } = argv;
+  const { interactive, watch: isWatching, swagger = '', output = '', client, pkg, pkgVersion, build } = argv;
   const options = interactive
-    ? await ask({ swagger: argv.swagger, output: argv.output, pkg, pkgVersion, build })
-    : { swagger, output, pkg, pkgVersion, build };
+    ? await ask({ swagger: argv.swagger, output: argv.output, client, pkg, pkgVersion, build })
+    : { swagger, output, client, pkg, pkgVersion, build };
   if (isWatching && options.swagger && options.output) await watch(options);
   await run(options);
-  if (!options.pkg) console.info('  The client needs axios: npm install axios');
-  else if (!build) console.info('  Not built. Run "npm install && npm run build" in the folder.');
+  if (!options.pkg && client === 'axios') console.info('  The client needs axios: npm install axios');
+  if (options.pkg && !build) console.info('  Not built. Run "npm install && npm run build" in the folder.');
 } catch (error) {
   report(error);
   console.error('  Run "gen-sdk --help" for the options.');

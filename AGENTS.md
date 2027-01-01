@@ -6,7 +6,8 @@ The one guide for people and coding agents who change this repository. [DEVELOPM
 
 - `src/render.ts` and everything it imports must not use Node.js APIs. The playground runs the same code in a browser.
 - Only `src/index.ts`, `src/load.ts` and `src/cli.ts` touch files or the network.
-- The generated file imports only axios. Do not add a runtime dependency to it.
+- The generated file imports nothing, or only axios with `--client axios`. Other libraries fit in from outside: through the `fetch` option or `toQuery`.
+- Both clients share `CORE` in `src/runtime.ts`, and pass the same tests.
 - `src/runtime.ts` is copied into every client as text. It has no backticks or template expressions.
 - Names come from the document. Never add a rule for one API, vendor or tool.
 - A part of the specification that is not supported is listed in `website/content/openapi-support.mdx`. Never drop something silently.

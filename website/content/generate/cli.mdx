@@ -15,6 +15,7 @@ gen-sdk --swagger <path or URL> --output <folder> [--pkg <name>]
 | --------------------- | --------------------------------------------------------------- |
 | `-s`, `--swagger`     | Path or URL of the document, in JSON or YAML                    |
 | `-o`, `--output`      | Folder for the generated files                                  |
+| `-c`, `--client`      | `fetch`, the default, or [`axios`](/guide/other-clients)        |
 | `-p`, `--pkg`         | Make an [npm package](/generate/packages) with this name        |
 | `-e`, `--pkgVersion`  | Version of the package. Defaults to the version in the document |
 | `--no-build`          | Write the package without installing and compiling it           |
