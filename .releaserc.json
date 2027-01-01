@@ -91,7 +91,7 @@
       "@semantic-release/github",
       {
         "successCommentCondition": "<% return !!issue.pull_request; %>",
-        "failCommentCondition": "<% return !!issue.pull_request; %>"
+        "failCommentCondition": false
       }
     ]
   ]

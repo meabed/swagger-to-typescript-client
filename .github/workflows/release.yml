@@ -45,7 +45,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: '26'
-          registry-url: 'https://registry.npmjs.org'
+          # No registry-url: it writes an .npmrc with a placeholder token, which wins over NPM_TOKEN.
       - uses: actions/cache@v6
         with:
           path: ~/.bun/install/cache
