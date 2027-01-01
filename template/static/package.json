@@ -9,7 +9,7 @@
     "dist"
   ],
   "scripts": {
-    "build": "./build.sh",
+    "build": "npx tsc -p tsconfig.json --outDir ./dist && node -e \"require('fs').copyFileSync('src/swagger.json', 'dist/swagger.json')\" && npx ts-node --transpile-only dtsgen.ts",
     "prepublishOnly": "yarn build"
   },
   "dependencies": {},
