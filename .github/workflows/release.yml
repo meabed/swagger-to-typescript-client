@@ -20,9 +20,11 @@ permissions:
 
 jobs:
   validate:
+    name: Validate before release
     uses: ./.github/workflows/ci.yml
 
   release:
+    name: Publish
     needs: validate
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -43,9 +45,47 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: '26'
+          registry-url: 'https://registry.npmjs.org'
+      - uses: actions/cache@v6
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
+          restore-keys: ${{ runner.os }}-bun-
       - run: bun ci
       - run: bun run build
-      - run: npx semantic-release ${{ inputs.dry-run && '--dry-run' || '' }}
+      - name: Run semantic-release
+        id: semantic_release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Trusted publishing (OIDC) comes first. The token is used while npm has no trusted publisher for this package.
           NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+          DRY_RUN_FLAG: ${{ inputs.dry-run && '--dry-run' || '' }}
+        run: |
+          set -euo pipefail
+          npx semantic-release ${DRY_RUN_FLAG:+"$DRY_RUN_FLAG"} 2>&1 | tee release-output.txt
+          # A dry run creates no tag, so it reports no release.
+          VERSION=$(sed -nE 's/.*Created tag v([0-9][0-9A-Za-z.-]*).*/\1/p' release-output.txt | head -1)
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+      - name: Release summary
+        if: always()
+        env:
+          VERSION: ${{ steps.semantic_release.outputs.version }}
+          OUTCOME: ${{ steps.semantic_release.outcome }}
+          DRY_RUN: ${{ inputs.dry-run }}
+        run: |
+          {
+            echo "## Release summary"
+            echo
+            if [[ "$OUTCOME" != "success" ]]; then
+              echo "The release failed. Read the log of the step before this one."
+            elif [[ "$DRY_RUN" == "true" ]]; then
+              echo "Dry run: nothing was published."
+            elif [[ -n "$VERSION" ]]; then
+              echo "Published **$VERSION** from \`$GITHUB_REF_NAME\`."
+              echo
+              echo "- [npm](https://www.npmjs.com/package/swagger-to-typescript-client/v/$VERSION)"
+              echo "- [GitHub release](https://github.com/$GITHUB_REPOSITORY/releases/tag/v$VERSION)"
+            else
+              echo "No release: there is no \`feat\`, \`fix\`, \`perf\` or \`refactor\` commit since the last version."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

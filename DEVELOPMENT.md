@@ -35,7 +35,7 @@ Try a change: `bun src/cli.ts -s ./tests/fixtures/everything.yaml -o ./tests/out
 
 ## Releases
 
-A push to `master` runs CI and then [semantic-release](https://semantic-release.gitbook.io), which publishes to npm and writes the GitHub release. `develop` publishes beta versions.
+A push to `master` runs CI and then [semantic-release](https://semantic-release.gitbook.io), which publishes to npm and writes the GitHub release. `develop` publishes beta versions, and Renovate sends its updates there.
 
 | Commit                                 | Release |
 | -------------------------------------- | ------- |

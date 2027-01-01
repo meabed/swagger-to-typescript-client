@@ -2,6 +2,7 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["config:recommended"],
   "branchPrefix": "renovate-",
+  "baseBranchPatterns": ["develop"],
   "packageRules": [
     {
       "matchUpdateTypes": ["minor", "patch"],
@@ -13,6 +14,14 @@
     {
       "matchUpdateTypes": ["major"],
       "labels": ["dependencies", "breaking"]
+    },
+    {
+      "description": "Updates of the website must not publish the npm package",
+      "matchFileNames": ["website/**"],
+      "groupName": "website dependencies",
+      "groupSlug": "website",
+      "semanticCommitType": "chore",
+      "semanticCommitScope": "website"
     }
   ]
 }
