@@ -1,0 +1,38 @@
+---
+title: Use it from code
+description: Generate clients from a script, or render one in memory without touching the disk.
+---
+
+# Use it from code
+
+`generate` does what the command does:
+
+```js
+import { generate } from 'swagger-to-typescript-client';
+
+const { file, operationCount, schemaCount } = await generate({
+  swagger: './openapi.yaml',
+  output: './src/api',
+});
+console.log(`${file}: ${operationCount} operations, ${schemaCount} schemas`);
+```
+
+It also takes `pkg`, `pkgVersion` and `build`, and throws an `Error` that says what is wrong with the document.
+
+## Render without files
+
+`render` takes the parsed document and returns the code. It uses nothing from Node.js, so it also runs in a browser. The [playground](/playground) uses it.
+
+```js
+import { render } from 'swagger-to-typescript-client/render';
+
+const { code } = render(document, { sourceUrl: 'https://api.example.com/openapi.json' });
+```
+
+`sourceUrl` completes relative server URLs. References to other files must be in the document already; `load` from the main entry does that:
+
+```js
+import { load, render } from 'swagger-to-typescript-client';
+
+const { code } = render(await load('./openapi.yaml'));
+```

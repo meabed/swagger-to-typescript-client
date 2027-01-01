@@ -1,0 +1,47 @@
+---
+title: Files and forms
+description: Upload files, send multipart and URL-encoded forms, and download files as blobs.
+---
+
+# Files and forms
+
+## Upload
+
+Pass a `File` or a `Blob` in the field. The client writes the multipart body.
+
+```ts
+const input = document.querySelector<HTMLInputElement>('input[type=file]');
+const [photo] = input?.files ?? [];
+
+if (photo) await client.uploadPhoto({ petId: 1 }, { photo, caption: 'In the garden' });
+```
+
+In Node.js, `openAsBlob` reads a file without loading all of it into memory:
+
+```ts
+import { openAsBlob } from 'node:fs';
+
+await client.uploadPhoto({ petId: 1 }, { photo: await openAsBlob('./miso.jpg') });
+```
+
+In a multipart form, a list is sent as repeated fields and an object as JSON. The `encoding` of the document can set another content type for a field.
+
+If the whole body is a file, such as `application/octet-stream`, pass the `Blob` as the body.
+
+## Download
+
+A response with a binary media type is a `Blob` everywhere.
+
+```ts
+import { writeFile } from 'node:fs/promises';
+
+const { data } = await client.downloadPhoto({ petId: 1 });
+await writeFile('miso.jpg', data.stream());
+```
+
+For a large download, ask axios for the stream. The type is then yours to state:
+
+```ts
+const response = await client.downloadPhoto({ petId: 1 }, null, { responseType: 'stream' });
+const stream: unknown = response.data;
+```

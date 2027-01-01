@@ -1,0 +1,35 @@
+---
+title: Errors
+description: Catch the error answers of an operation with their exact types.
+---
+
+# Errors
+
+A call rejects when the API answers with an error status, as axios always does. `isOperationError` gives that answer the types of the document:
+
+```ts
+import { isOperationError } from './api';
+
+try {
+  await client.createPet(null, { kind: 'cat', name: '', status: 'available', lives: 9 });
+} catch (error) {
+  if (!isOperationError('createPet', error)) throw error;
+
+  const { status, data } = error.response;
+  if (status === 422) console.log(data.fields);
+}
+```
+
+- The first argument is the name of the operation. TypeScript completes the operations that document an error.
+- `isOperationError` returns `false` when there was no answer, such as a lost connection, a timeout or a canceled request.
+- The API can answer with a status that is not in its document, for example from a proxy. Keep a branch for it.
+
+## Errors without an exception
+
+Axios has an option for it. The type of `data` is still the successful one, so check the status first:
+
+```ts
+const response = await client.getPet({ petId: 1 }, null, { validateStatus: () => true });
+
+if (response.status === 200) console.log(response.data.name);
+```

@@ -1,0 +1,167 @@
+# One operation per feature of OpenAPI that changes a request, a response or a type.
+openapi: 3.2.0
+info: { title: Everything, version: 1.2.3 }
+servers:
+  - url: http://localhost:1/base
+    name: local
+  - url: https://{region}.example.com/{version}/
+    name: regional
+    variables:
+      region: { default: eu, enum: [eu, us] }
+      version: { default: v1 }
+security:
+  - bearer: []
+paths:
+  /styles/{simple}/{label}/{matrix}:
+    parameters:
+      - { name: simple, in: path, required: true, schema: { type: array, items: { type: string } } }
+    get:
+      operationId: styles
+      security: []
+      parameters:
+        - { name: label, in: path, required: true, style: label, explode: true, schema: { type: object, additionalProperties: { type: string } } }
+        - { name: matrix, in: path, required: true, style: matrix, schema: { type: array, items: { type: integer } } }
+        - { name: form, in: query, schema: { type: array, items: { type: string } } }
+        - { name: csv, in: query, explode: false, schema: { type: array, items: { type: string } } }
+        - { name: space, in: query, style: spaceDelimited, explode: false, schema: { type: array, items: { type: string } } }
+        - { name: pipe, in: query, style: pipeDelimited, explode: false, schema: { type: array, items: { type: string } } }
+        - { name: deep, in: query, style: deepObject, explode: true, schema: { type: object } }
+        - { name: exploded, in: query, schema: { type: object } }
+        - { name: reserved, in: query, allowReserved: true, schema: { type: string } }
+        - { name: json, in: query, content: { application/json: { schema: { type: object } } } }
+        - { name: X-List, in: header, schema: { type: array, items: { type: integer } } }
+        - { name: session, in: cookie, schema: { type: string } }
+        - { name: simple, in: query, schema: { type: string } }
+      responses: { 200: { $ref: '#/components/responses/Echo' } }
+  /search:
+    query:
+      operationId: search
+      security: [{}]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [term], properties: { term: { type: string } } } } } }
+      responses: { 200: { $ref: '#/components/responses/Echo' } }
+    additionalOperations:
+      PURGE:
+        operationId: purge-search
+        security: []
+        responses: { 204: { description: Purged } }
+  /querystring:
+    get:
+      operationId: querystring
+      security: []
+      parameters:
+        - in: querystring
+          name: filter
+          content: { application/x-www-form-urlencoded: { schema: { type: object, properties: { a: { type: string }, b: { type: array, items: { type: integer } } } } } }
+      responses: { 200: { $ref: '#/components/responses/Echo' } }
+  /form:
+    post:
+      operationId: form
+      security: []
+      requestBody: { content: { application/x-www-form-urlencoded: { schema: { type: object }, encoding: { list: { style: pipeDelimited, explode: false } } } } }
+      responses: { 200: { $ref: '#/components/responses/Echo' } }
+  /upload:
+    post:
+      operationId: upload
+      security: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, contentMediaType: application/octet-stream }
+                tags: { type: array, items: { type: string } }
+                meta: { type: object }
+                typed: { type: object }
+            encoding: { typed: { contentType: application/json } }
+      responses: { 200: { $ref: '#/components/responses/Echo' } }
+  /text:
+    post:
+      operationId: text
+      security: []
+      requestBody: { content: { application/json: { schema: { type: string } }, text/plain: { schema: { type: string } } } }
+      responses: { 200: { $ref: '#/components/responses/Echo' } }
+  /file:
+    get:
+      operationId: download
+      security: []
+      parameters: [{ name: fail, in: query, schema: { type: boolean } }]
+      responses:
+        200: { description: A file, content: { image/png: {} } }
+        404: { description: Gone, content: { application/json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+  /events:
+    get:
+      operationId: events
+      security: []
+      parameters: [{ name: fail, in: query, schema: { type: boolean } }]
+      responses:
+        200:
+          description: Either
+          content:
+            application/json: { schema: { type: array, items: { type: string } } }
+            text/event-stream:
+              itemSchema: { type: object, required: [data], properties: { data: { type: string }, event: { enum: [tick, done] } } }
+        404: { description: Gone, content: { application/json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+  /lines:
+    get:
+      operationId: lines
+      security: []
+      responses: { 200: { description: Lines, content: { application/jsonl: { itemSchema: { type: object, required: [n], properties: { n: { type: integer } } } } } } }
+  /secure/{kind}:
+    get:
+      operationId: secure
+      security: [{ key: [], cookie: [] }, { basic: [] }, { query: [] }, { digest: [] }]
+      parameters: [{ name: kind, in: path, required: true, schema: { type: string } }]
+      responses: { 200: { $ref: '#/components/responses/Echo' } }
+  /default-security:
+    get:
+      responses: { 200: { $ref: '#/components/responses/Echo' } }
+  /pets:
+    post:
+      operationId: createPet
+      security: []
+      servers: [{ url: 'http://localhost:2/other' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/Pet' } } } }
+      callbacks:
+        onCreated:
+          '{$request.body#/url}':
+            post:
+              requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/Pet' } } } }
+              responses: { 200: { description: ok } }
+      responses:
+        200: { description: Updated, headers: { X-Rate-Limit: { description: Left, schema: { type: integer } } }, content: { application/json: { schema: { $ref: '#/components/schemas/Pet' } } } }
+        201: { description: Created, content: { application/json: { schema: { type: object, required: [created], properties: { created: { const: true } } } } } }
+        400: { description: Bad, content: { application/json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+        409: { description: Conflict, content: { application/json: { schema: { type: object, required: [existing], properties: { existing: { type: integer } } } } } }
+webhooks:
+  petAdopted:
+    post:
+      requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/Pet' } } } }
+      responses: { 200: { description: ok } }
+components:
+  securitySchemes:
+    bearer: { type: oauth2, flows: {} }
+    key: { type: apiKey, in: header, name: X-Key }
+    cookie: { type: apiKey, in: cookie, name: sid }
+    query: { type: apiKey, in: query, name: token }
+    basic: { type: http, scheme: basic }
+    digest: { type: http, scheme: Digest }
+  responses:
+    Echo: { description: What arrived, content: { application/json: { schema: { $ref: '#/components/schemas/Echo' } } } }
+  schemas:
+    Echo:
+      type: object
+      required: [method, url, headers, body]
+      properties: { method: { type: string }, url: { type: string }, headers: { type: object, additionalProperties: { type: string } }, body: { type: string } }
+    Problem: { type: object, required: [title], properties: { title: { type: string } } }
+    Pet:
+      oneOf: [{ $ref: '#/components/schemas/Cat' }, { $ref: '#/components/schemas/dog-type' }]
+      discriminator: { propertyName: kind, mapping: { cat: '#/components/schemas/Cat', dog: dog-type } }
+    Base:
+      type: object
+      required: [id, kind, name]
+      properties: { id: { type: integer, readOnly: true }, secret: { type: string, writeOnly: true }, kind: { type: string }, name: { type: string } }
+    Cat: { allOf: [{ $ref: '#/components/schemas/Base' }, { type: object, required: [lives], properties: { lives: { type: integer } } }] }
+    dog-type: { allOf: [{ $ref: '#/components/schemas/Base' }, { type: object, properties: { tricks: { type: array, items: { type: string } } } }] }

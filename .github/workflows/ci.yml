@@ -2,61 +2,63 @@ name: CI
 on:
   workflow_dispatch:
   workflow_call:
+  pull_request:
   push:
-    paths:
-      - 'src/**'
-      - '__tests__/**'
-      - 'template/**'
-      - 'index.ts'
-      - 'package.json'
-      - 'yarn.lock'
-      - 'release.config.js'
-      - '.github/workflows/ci.yml'
-    branches:
-      - '*'
-      - '**'
-      - '!master'
+    branches-ignore:
+      - master
+      - develop
 
-env:
-  NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
-  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-  CI: true
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
-  CI:
+  check:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-
-    permissions:
-      packages: write
-      contents: write
-
+    timeout-minutes: 15
     steps:
-      - run: echo "🎉 The job was automatically triggered by a ${{ github.event_name }} event."
-      - uses: styfle/cancel-workflow-action@0.11.0
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
         with:
-          workflow_id: ci.yml
-          access_token: ${{ github.token }}
+          bun-version: 1.5.0
+      - run: bun ci
+      - run: bun run format:check
+      - run: bun run lint
+      - run: bun run typecheck
 
-      - uses: actions/checkout@v3
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        node: ['22', '26']
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
         with:
-          fetch-depth: 30
-
-      - uses: FranzDiebold/github-env-vars-action@v2
-      - name: Setup Node.js
-        uses: actions/setup-node@v3
+          bun-version: 1.5.0
+      - uses: actions/setup-node@v7
         with:
-          node-version: 19
+          node-version: ${{ matrix.node }}
+      - run: bun ci
+      - run: bun run test
 
-      - name: Yarn
-        run: yarn install --frozen-lockfile
-
-      - name: Test
-        run: |
-          yarn test
-
-      - name: Release
-        if: github.ref == 'refs/heads/develop'
-        run: |
-          npm i -g semantic-release @semantic-release/git @semantic-release/github conventional-changelog-conventionalcommits
-          npx semantic-release --no-ci --debug
+  website:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+      - run: bun ci
+      - run: bun run --cwd website test
+      - run: bun run --cwd website build

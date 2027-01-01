@@ -1,0 +1,60 @@
+---
+title: React and other frameworks
+description: Use the client with TanStack Query, SWR, Next.js and server code.
+---
+
+# React and other frameworks
+
+The client is plain functions that return promises, so it fits any data library. Create it once, in a module of its own:
+
+```ts filename="client.ts"
+import { createClient } from './api';
+
+export const client = createClient({ baseURL: '/api' });
+```
+
+## TanStack Query
+
+```tsx
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+
+import type { Paths, PetInput } from './api';
+import { client } from './client';
+
+export function usePets(filters: Paths.ListPets.Parameters) {
+  return useQuery({
+    queryKey: ['pets', filters],
+    queryFn: async ({ signal }) => (await client.listPets(filters, null, { signal })).data,
+  });
+}
+
+export function useCreatePet() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (pet: PetInput) => client.createPet(null, pet),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['pets'] }),
+  });
+}
+```
+
+## SWR
+
+```tsx
+import useSWR from 'swr';
+
+import { client } from './client';
+
+export const usePet = (petId: number) => useSWR(['pet', petId], async () => (await client.getPet({ petId })).data);
+```
+
+## On a server
+
+Create a client per request when the credentials belong to the person who is signed in:
+
+```ts
+import { createClient } from './api';
+
+export function clientFor(token: string) {
+  return createClient({ baseURL: process.env.API_URL, security: { token } });
+}
+```

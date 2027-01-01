@@ -1,5 +1,11 @@
 # Change Log
 
+Later versions are described in the [GitHub releases](https://github.com/meabed/swagger-to-typescript-client/releases).
+
+## v3.0.0
+- New generator for Swagger 2.0 and OpenAPI 3.0, 3.1 and 3.2, from JSON, YAML, a file or a URL
+- Breaking: see [Migrate from version 2](https://swagger-to-typescript-client.vercel.app/migrate)
+
 ## v2.1.10
 - Update client config to extend to `RawAxiosRequestConfig` instead of `AxiosRequestConfig`
 

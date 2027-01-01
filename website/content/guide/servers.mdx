@@ -1,0 +1,27 @@
+---
+title: Servers
+description: Choose the server that the client calls, and fill in its variables.
+---
+
+# Servers
+
+Without a `baseURL`, the client calls the first server of the document. All servers are exported by their `name` or description:
+
+```ts
+import { createClient, servers } from './api';
+
+const local = createClient({ baseURL: servers.Local });
+const other = createClient({ baseURL: 'https://staging.example.com/v1' });
+```
+
+A server with variables is a function. Variables that you leave out have their default.
+
+```ts
+import { createClient, servers } from './assistant';
+
+const client = createClient({ baseURL: servers.regional({ region: 'us' }) });
+```
+
+An operation with a server of its own calls that one, whatever the `baseURL` is.
+
+If the document has no server, set the `baseURL`. In a browser, requests without one go to the site that the page is on. A relative server such as `/api/v3` is completed when you generate from a URL.

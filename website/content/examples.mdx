@@ -1,0 +1,90 @@
+---
+title: Examples
+description: Short answers to common tasks with a generated client.
+---
+
+# Examples
+
+Open any of these APIs in the [playground](/playground) to change the code and see its requests.
+
+## Read every page
+
+```ts
+import type { Pet } from './api';
+
+async function* allPets(): AsyncGenerator<Pet> {
+  let before: string | undefined;
+  while (true) {
+    const { data } = await client.listPets({ limit: 100, born: { before } });
+    yield* data;
+    if (data.length < 100) return;
+    before = data.at(-1)?.born;
+  }
+}
+
+for await (const pet of allPets()) console.log(pet.name);
+```
+
+## Several requests at once
+
+```ts
+const ids = [1, 2, 3];
+const pets = await Promise.all(ids.map(async (petId) => (await client.getPet({ petId })).data));
+console.log(pets.map(({ name }) => name));
+```
+
+## Not found is not an error
+
+```ts
+import { isOperationError, type Pet } from './api';
+
+async function findPet(petId: number): Promise<Pet | undefined> {
+  try {
+    return (await client.getPet({ petId })).data;
+  } catch (error) {
+    if (isOperationError('getPet', error) && error.response.status === 404) return undefined;
+    throw error;
+  }
+}
+```
+
+## Show the errors of a form
+
+```ts
+import { isOperationError, type PetInput } from './api';
+
+async function save(pet: PetInput): Promise<Record<string, string>> {
+  try {
+    await client.createPet(null, pet);
+    return {};
+  } catch (error) {
+    if (isOperationError('createPet', error) && error.response.status === 422) return error.response.data.fields;
+    throw error;
+  }
+}
+```
+
+## Handle a webhook
+
+The types of webhooks are for the code that receives them:
+
+```ts
+import type { Webhooks } from './everything';
+
+export async function onPetAdopted(request: Request): Promise<Response> {
+  const pet: Webhooks.PetAdopted.RequestBody = await request.json();
+  console.log(pet.name);
+  return new Response(null, { status: 204 });
+}
+```
+
+## Search with the QUERY method
+
+OpenAPI 3.2 documents can use `QUERY`, a safe request with a body:
+
+```ts
+import { createClient } from './assistant';
+
+const { data } = await createClient().searchDocuments(null, { text: 'invoice', limit: 10 });
+console.log(data.items.map(({ title }) => title));
+```

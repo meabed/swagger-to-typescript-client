@@ -1,0 +1,35 @@
+{
+  "name": "website",
+  "version": "0.0.0",
+  "private": true,
+  "homepage": "https://swagger-to-typescript-client.vercel.app",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "bun run gen && NODE_OPTIONS=--no-experimental-webstorage next build && pagefind --site .next/server/app --output-path out/_pagefind && node scripts/write-agent-files.mjs",
+    "dev": "bun run gen && NODE_OPTIONS=--no-experimental-webstorage next dev",
+    "gen": "bun run --cwd .. build && node ../dist/cli.js --swagger ./lib/pets.yaml --output ./generated && node scripts/copy-playground-assets.mjs",
+    "test": "bun run gen && bun test components",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@apidevtools/json-schema-ref-parser": "16.1.15",
+    "@scalar/openapi-upgrader": "0.5.10",
+    "axios": "1.23.0",
+    "fflate": "0.8.4",
+    "js-yaml": "5.6.0",
+    "monaco-editor": "0.58.0",
+    "next": "16.5.3",
+    "nextra": "4.6.1",
+    "nextra-theme-docs": "4.6.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "pagefind": "1.6.0",
+    "typescript": "7.1.2"
+  }
+}

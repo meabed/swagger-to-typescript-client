@@ -1,0 +1,11 @@
+{
+  "ignorePatterns": [
+    "**/.next/**",
+    "**/dist/**",
+    "**/node_modules/**",
+    "**/out/**",
+    "tests/output/**",
+    "website/generated/**",
+    "website/public/playground/**"
+  ]
+}

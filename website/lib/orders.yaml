@@ -1,0 +1,63 @@
+swagger: '2.0'
+info:
+  title: Orders (Swagger 2.0)
+  version: 1.0.0
+host: api.example.com
+basePath: /v2
+schemes: [https]
+consumes: [application/json]
+produces: [application/json]
+securityDefinitions:
+  key: { type: apiKey, in: header, name: X-Api-Key }
+security:
+  - key: []
+paths:
+  /orders:
+    get:
+      operationId: listOrders
+      summary: List orders.
+      tags: [orders]
+      parameters:
+        - { name: ids, in: query, type: array, items: { type: integer }, collectionFormat: csv }
+        - { name: state, in: query, type: string, enum: [open, paid, sent] }
+      responses:
+        200:
+          description: The orders.
+          schema: { type: array, items: { $ref: '#/definitions/Order' } }
+    post:
+      operationId: placeOrder
+      summary: Place an order.
+      tags: [orders]
+      parameters:
+        - name: order
+          in: body
+          required: true
+          schema: { $ref: '#/definitions/Order' }
+      responses:
+        201:
+          description: The order.
+          schema: { $ref: '#/definitions/Order' }
+  /orders/{orderId}/invoice:
+    get:
+      operationId: downloadInvoice
+      summary: Download the invoice.
+      tags: [invoices]
+      produces: [application/pdf]
+      parameters:
+        - { name: orderId, in: path, required: true, type: integer }
+      responses:
+        200: { description: A PDF., schema: { type: file } }
+definitions:
+  Order:
+    type: object
+    required: [id, lines]
+    properties:
+      id: { type: integer, readOnly: true }
+      state: { type: string, enum: [open, paid, sent] }
+      lines: { type: array, items: { $ref: '#/definitions/Line' } }
+  Line:
+    type: object
+    required: [sku, count]
+    properties:
+      sku: { type: string, example: TEA-250 }
+      count: { type: integer }

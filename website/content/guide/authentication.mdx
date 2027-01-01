@@ -1,0 +1,46 @@
+---
+title: Authentication
+description: Pass API keys, bearer tokens, OAuth tokens and basic credentials by the name of their security scheme.
+---
+
+# Authentication
+
+Pass credentials by the name that their scheme has in `securitySchemes`. The client puts each one where the document says: in a header, in the query or in a cookie.
+
+```ts
+import { createClient } from './api';
+
+const client = createClient({ security: { token: 'my-token' } });
+```
+
+| Scheme                    | Credential               | The request has                      |
+| ------------------------- | ------------------------ | ------------------------------------ |
+| `http` with `bearer`      | the token                | `Authorization: Bearer ...`          |
+| `http` with `basic`       | `{ username, password }` | `Authorization: Basic ...`           |
+| `oauth2`, `openIdConnect` | the access token         | `Authorization: Bearer ...`          |
+| `apiKey`                  | the key                  | the header, query or cookie it names |
+
+## Tokens that expire
+
+Pass a function. It runs for each request that needs the credential, and can be `async`.
+
+```ts
+import { createClient } from './api';
+
+let token = { value: '', expiresAt: 0 };
+
+async function getToken() {
+  if (Date.now() < token.expiresAt) return token.value;
+  const response = await fetch('/session/token');
+  token = await response.json();
+  return token.value;
+}
+
+const client = createClient({ security: { token: getToken } });
+```
+
+## Which credentials are sent
+
+Only the ones that an operation asks for. If it accepts several alternatives, the client uses the first one that you have all credentials for. An operation with `security: []` gets none.
+
+A certificate for mutual TLS belongs to the connection, not to the request. Pass an `httpsAgent` in the [axios options](/guide/axios).

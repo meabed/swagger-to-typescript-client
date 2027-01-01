@@ -1,33 +1,129 @@
+<div align="center">
+
+<img src="https://swagger-to-typescript-client.vercel.app/banner.jpg" width="640" alt="An OpenAPI operation, and the typed call that is generated from it">
+
 # swagger-to-typescript-client
-[![Build Status](https://github.com/meabed/swagger-to-typescript-client/actions/workflows/ci.yml/badge.svg)](https://github.com/meabed/swagger-to-typescript-client/actions/workflows/ci.yml)
-[![NPM version](https://img.shields.io/npm/v/swagger-to-typescript-client.svg)](https://www.npmjs.com/package/swagger-to-typescript-client)
+
+A typed TypeScript axios client from Swagger 2.0 and OpenAPI 3.0, 3.1 and 3.2, in one file.
+
+[![CI](https://github.com/meabed/swagger-to-typescript-client/actions/workflows/release.yml/badge.svg)](https://github.com/meabed/swagger-to-typescript-client/actions/workflows/release.yml)
+[![npm](https://img.shields.io/npm/v/swagger-to-typescript-client.svg)](https://www.npmjs.com/package/swagger-to-typescript-client)
 [![Downloads](https://img.shields.io/npm/dm/swagger-to-typescript-client.svg)](https://www.npmjs.com/package/swagger-to-typescript-client)
-[![UNPKG](https://img.shields.io/badge/UNPKG-OK-179BD7.svg)](https://unpkg.com/browse/swagger-to-typescript-client@latest/)
 
+[Documentation](https://swagger-to-typescript-client.vercel.app) · [Playground](https://swagger-to-typescript-client.vercel.app/playground) · [OpenAPI support](https://swagger-to-typescript-client.vercel.app/openapi-support)
 
-### A CLI to Generate typescript axios client from swagger & openapi file
+</div>
 
-## Installation
-NPM 
-```npm
-npm install --save swagger-to-typescript-client
-```
-Yarn
-```yarn
-yarn add swagger-to-typescript-client
+## Quick start
+
+```sh
+npm install -D swagger-to-typescript-client
+npm install axios
+npx gen-sdk --swagger https://petstore3.swagger.io/api/v3/openapi.json --output ./src/api
 ```
 
+`--swagger` is a file or a URL, in JSON or YAML. The result is `src/api/index.ts`, which imports only axios.
 
+```ts
+import { createClient } from './api';
 
-## Usage
-```
-node ./node_modules/swagger-to-typescript-client/dist/index.js --pkg client-name --output ./sdk --swagger ./swagger.json
+const client = createClient({ security: { api_key: 'my-key' } });
+
+const { data: pets } = await client.findPetsByStatus({ status: 'available' });
+const { data: pet } = await client.getPetById({ petId: 1 });
+await client.addPet(null, { name: 'Miso', photoUrls: [] });
 ```
 
-Or use NPX 
-```
-npx swagger-to-typescript-client --pkg client-name --output ./sdk --swagger ./swagger.json
+Every operation takes the parameters, then the body, then options for axios.
+
+## What you get
+
+- **Everything typed**: parameters, bodies, responses, headers, errors, webhooks and callbacks
+- **Errors by status**: `isOperationError` tells which body an error has
+- **Two views of a schema**: `Pet` is what you read, `PetInput` is what you send, from `readOnly` and `writeOnly`
+- **Unions that narrow**, from `oneOf` with a `discriminator`
+- **Credentials by name**: API keys, bearer, basic and OAuth tokens, also from a function for each request
+- **Files**: uploads take a `File` or `Blob`, downloads return a `Blob`, in Node.js and browsers
+- **Streams**: server-sent events and JSON Lines as `for await` loops over typed items
+- **Every parameter style** of the specification, and servers with variables
+- **Plain axios** below: interceptors, adapters, cancellation and timeouts work as you know them
+
+Clients for GitHub, Stripe, Kubernetes, OpenAI, Twilio, Box and DigitalOcean pass a strict type check.
+
+## Examples
+
+Catch an error with its type:
+
+```ts
+import { isOperationError } from './api';
+
+try {
+  await client.createPet(null, pet);
+} catch (error) {
+  if (!isOperationError('createPet', error)) throw error;
+  if (error.response.status === 422) console.log(error.response.data.fields);
+}
 ```
 
-## Example
-TBA
+Upload and download files:
+
+```ts
+await client.uploadPhoto({ petId: 1 }, { photo: file, caption: 'Asleep' });
+const { data: blob } = await client.downloadPhoto({ petId: 1 });
+```
+
+Read a stream:
+
+```ts
+const { data: events } = await client.watchEvents();
+for await (const event of events) console.log(event.type);
+```
+
+Get a fresh token for each request:
+
+```ts
+const client = createClient({ security: { token: async () => getAccessToken() } });
+```
+
+More in the [docs](https://swagger-to-typescript-client.vercel.app/examples).
+
+## Publish the client as a package
+
+```sh
+npx gen-sdk --swagger ./openapi.yaml --output ./sdk --pkg @company/pet-sdk
+```
+
+This makes a complete npm package with compiled JavaScript and type declarations.
+
+## Options
+
+| Option                | Meaning                                                         |
+| --------------------- | --------------------------------------------------------------- |
+| `-s`, `--swagger`     | Path or URL of the document, in JSON or YAML                    |
+| `-o`, `--output`      | Folder for the generated files                                  |
+| `-p`, `--pkg`         | Make an npm package with this name                              |
+| `-e`, `--pkgVersion`  | Version of the package. Defaults to the version in the document |
+| `--no-build`          | Write the package without installing and compiling it           |
+| `-i`, `--interactive` | Ask for the options                                             |
+
+There is also a [JavaScript API](https://swagger-to-typescript-client.vercel.app/generate/library).
+
+## Coming from version 2?
+
+Version 3 is a new generator. Calls keep their shape, and [this page](https://swagger-to-typescript-client.vercel.app/migrate) lists what to change.
+
+## Coding agents
+
+```sh
+npx skills add meabed/swagger-to-typescript-client
+```
+
+Or read [llms.txt](https://swagger-to-typescript-client.vercel.app/llms.txt).
+
+## Contributing
+
+See [DEVELOPMENT.md](./DEVELOPMENT.md). For a bug, a [playground](https://swagger-to-typescript-client.vercel.app/playground) link that shows it is the best report.
+
+## License
+
+[MIT](./LICENSE.md)

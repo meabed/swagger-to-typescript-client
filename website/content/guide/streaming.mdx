@@ -1,0 +1,56 @@
+---
+title: Streaming
+description: Read server-sent events, JSON Lines and JSON sequences as typed async iterables.
+---
+
+# Streaming
+
+A response of `text/event-stream`, `application/jsonl`, `application/x-ndjson` or `application/json-seq` is an async iterable. The items have the type of `itemSchema`, which OpenAPI 3.2 added for streams.
+
+```ts
+import { createClient } from './assistant';
+
+const assistant = createClient();
+const { data: events } = await assistant.watchEvents();
+
+for await (const event of events) {
+  console.log(event.type, event.at);
+}
+```
+
+Leaving the loop, with `break` or an exception, also closes the connection.
+
+## Server-sent events
+
+Each item is one event, with its `data`, `event`, `id` and `retry`. `data` is the text that the server sent. Parse it if it holds JSON:
+
+```ts
+import { createClient } from './assistant';
+
+const assistant = createClient();
+const { data: events } = await assistant.createReply(
+  null,
+  { question: 'What changed?' },
+  { accept: 'text/event-stream' },
+);
+
+let text = '';
+for await (const { event, data } of events) {
+  if (event === 'done') break;
+  text += data;
+}
+```
+
+The client does not connect again after a lost connection. Call the operation again, with the last `id` if the API supports it.
+
+## Stop a stream
+
+```ts
+import { createClient } from './assistant';
+
+const controller = new AbortController();
+const { data: events } = await createClient().watchEvents(null, null, { signal: controller.signal });
+setTimeout(() => controller.abort(), 10_000);
+
+for await (const event of events) console.log(event.id);
+```

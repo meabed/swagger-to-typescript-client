@@ -1,0 +1,41 @@
+---
+title: Migrate from version 2
+description: What changed in version 3, and what to change in your code.
+---
+
+# Migrate from version 2
+
+Version 3 is a new generator. Calls have the same shape, `client.operation(parameters, data, config)`, and schema types keep their names under `Components.Schemas`.
+
+Before, paths with parameters, all but the first method of a path, and documents of OpenAPI 3.0.4 and later did not work. They do now.
+
+## The command
+
+| Version 2                       | Version 3                                         |
+| ------------------------------- | ------------------------------------------------- |
+| Node.js 14                      | Node.js 22.19 to generate                         |
+| needs Yarn                      | uses npm, pnpm, Yarn or Bun, whichever started it |
+| `--pkg` is required             | without `--pkg` you get only `index.ts`           |
+| the output folder must be empty | generating into the same folder again works       |
+
+## Your code
+
+1. Create the client with `createClient`. It was named after the package, such as `petSdkClient`.
+2. Replace `apiEnv`, `apiBaseHost`, `apiPathPrefix`, the variables `API_ENV` and `X_API_HOST`, and their versions on `window` with a `baseURL`. See [servers](/guide/servers).
+3. Import the type `Client` instead of `OperationMethods`.
+4. Import types from the package itself. `dist/api.d.ts` no longer exists.
+5. If you relied on them, set `withCredentials`, `timeout` and `Accept-Encoding` yourself. They are no longer defaults.
+6. Pass tokens in [`security`](/guide/authentication) instead of writing the header by hand.
+
+```ts
+import { createClient } from './api';
+
+const client = createClient({
+  baseURL: 'https://api.example.com/v1',
+  timeout: 20_000,
+  withCredentials: true,
+  security: { token: 'my-token' },
+});
+```
+
+Parameters in headers and cookies were sent in the query before. They are now sent where the document says.

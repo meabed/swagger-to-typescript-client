@@ -1,0 +1,3 @@
+[install]
+# Turbopack does not follow links that leave the repository, so the packages stay in it.
+globalStore = false

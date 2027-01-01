@@ -1,0 +1,9 @@
+openapi: 3.2.0
+info: { title: t, version: 1.0.0 }
+paths:
+  /nodes:
+    get:
+      responses:
+        200: { description: ok, content: { application/json: { schema: { $ref: './node.yaml' } } } }
+  /pets:
+    $ref: './paths.yaml#/pets'

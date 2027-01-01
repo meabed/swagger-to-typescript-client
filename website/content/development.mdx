@@ -1,0 +1,19 @@
+---
+title: Contributing
+description: Set up the repository, run the checks, and see how the generator is built.
+---
+
+# Contributing
+
+```sh
+git clone https://github.com/meabed/swagger-to-typescript-client
+cd swagger-to-typescript-client
+bun ci
+bun run check
+```
+
+`bun run check` formats, lints, type-checks and tests. The tests generate a client from a document that uses every feature, type-check code that uses it, and call a real HTTP server with it.
+
+`bun run test:real-world` generates clients for large public APIs, such as GitHub and Stripe, and type-checks them. It needs the network.
+
+The [development guide](https://github.com/meabed/swagger-to-typescript-client/blob/master/DEVELOPMENT.md) describes the files and how a release is made.

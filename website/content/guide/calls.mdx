@@ -1,0 +1,62 @@
+---
+title: Calls and parameters
+description: How operations are named, and how path, query, header and cookie parameters and bodies are passed.
+---
+
+# Calls and parameters
+
+Each operation is a method with the same three arguments.
+
+```ts
+await client.uploadPhoto(
+  { petId: 1 }, // parameters, from the path, query, headers and cookies
+  { photo: new Blob(['...']) }, // body
+  { timeout: 5000 }, // options for axios
+);
+```
+
+Pass `null` for parameters or a body that the operation does not have. TypeScript requires an argument when the document requires something in it.
+
+```ts
+await client.listPets();
+await client.createPet(null, { kind: 'dog', name: 'Rex', status: 'pending', tricks: ['sit'] });
+```
+
+## Names
+
+A method has the name of the `operationId`, in camel case. Without an `operationId` the name comes from the method and the path: `GET /pets/{petId}` becomes `getPetsByPetId`.
+
+## Parameters
+
+All parameters are in one object, by their name in the document. When a path and a query parameter share a name, the second one gets its place as a prefix, such as `query_id`.
+
+Values are written in the `style` of the document. You pass plain arrays and objects:
+
+| Style                  | You pass                            | The request has                    |
+| ---------------------- | ----------------------------------- | ---------------------------------- |
+| `form`, the default    | `{ ids: [1, 2] }`                   | `?ids=1&ids=2`                     |
+| `form` without explode | `{ ids: [1, 2] }`                   | `?ids=1,2`                         |
+| `deepObject`           | `{ born: { after: '2025-01-01' } }` | `?born[after]=2025-01-01`, encoded |
+| `pipeDelimited`        | `{ ids: [1, 2] }`                   | `?ids=1%7C2`                       |
+| `matrix`, in a path    | `{ id: 5 }`                         | `/;id=5`                           |
+
+- `undefined` and `null` leave a parameter out. A path parameter without a value throws before a request is made.
+- A `Date` is written as an ISO 8601 text.
+- Reserved characters are encoded, unless the parameter has `allowReserved`.
+- A browser does not let a page set cookies on a request. Cookie parameters are sent only outside the browser.
+
+## Bodies
+
+The body is encoded by its media type: JSON, `application/x-www-form-urlencoded` and `multipart/form-data` take an object. Other types take a text or a `Blob`. See [files and forms](/guide/files).
+
+If an operation accepts several media types, the first one is the default, with JSON preferred. Choose another with `contentType`:
+
+```ts
+await client.createPet(
+  null,
+  { kind: 'cat', name: 'Miso', status: 'available', lives: 9 },
+  { contentType: 'application/json' },
+);
+```
+
+Fields that are `readOnly` in the document are not in the type of a body, and `writeOnly` fields are not in the type of a response. A schema with such fields has two types: `Pet` is what you read, and `PetInput` is what you send.

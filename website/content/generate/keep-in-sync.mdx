@@ -1,0 +1,32 @@
+---
+title: Keep it in sync
+description: Commit the generated client and let CI fail when it no longer matches the document.
+---
+
+# Keep it in sync
+
+Commit the generated file. Reviews then show what an API change means for your code, and a build does not depend on the API being reachable.
+
+Let CI generate it again and fail on a difference:
+
+```yaml
+- run: npm run gen
+- run: git diff --exit-code src/api
+```
+
+The output depends only on the document and on the version of the generator. The same input always gives the same file.
+
+If you prefer not to commit it, generate before every build and type check:
+
+```json
+{
+  "scripts": {
+    "gen": "gen-sdk -s ./openapi.yaml -o ./src/api",
+    "prebuild": "npm run gen"
+  }
+}
+```
+
+## Linters and formatters
+
+The file starts with `/* eslint-disable */`. Add the folder to the ignore list of other tools, so that they do not rewrite it.

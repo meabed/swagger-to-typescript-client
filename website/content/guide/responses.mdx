@@ -1,0 +1,79 @@
+---
+title: Responses and types
+description: The type of a response, the headers and status codes it has, and the types that the client exports.
+---
+
+# Responses and types
+
+A call resolves with an axios response. `data` has the type of the successful answer.
+
+```ts
+const response = await client.listPets();
+
+response.data; // Pet[]
+response.status; // 200
+response.headers['x-total-count']; // string | undefined
+```
+
+## Several successful answers
+
+When an operation has more than one successful status with a body, the status narrows the type of `data`:
+
+```ts
+import { createClient } from './everything';
+
+const api = createClient();
+const response = await api.createPet(null, { kind: 'cat', name: 'Tom', lives: 9 });
+
+if (response.status === 201) response.data.created;
+```
+
+## Several media types
+
+If an answer comes in several media types, `accept` chooses one, and the type of `data` follows:
+
+```ts
+import { createClient } from './assistant';
+
+const assistant = createClient();
+const question = { question: 'What is new?' };
+
+const { data: reply } = await assistant.createReply(null, question);
+console.log(reply.text);
+
+const { data: words } = await assistant.createReply(null, question, { accept: 'text/event-stream' });
+for await (const { event, data } of words) console.log(event, data);
+```
+
+## Types to import
+
+Every schema is exported under its own name. The same types are also in namespaces, with the parameters, bodies and answers of each operation.
+
+```ts
+import type { Components, Paths, Pet, PetInput } from './api';
+
+type SamePet = Components.Schemas.Pet;
+type Filters = Paths.ListPets.Parameters;
+type NewPet = Paths.CreatePet.RequestBody;
+type Invalid = Paths.CreatePet.Responses.$422;
+
+const name = (pet: Pet | PetInput) => pet.name;
+```
+
+Webhooks are in `Webhooks.PetAdopted.RequestBody`, and callbacks in `Paths.CreatePet.Callbacks.OnCreated.RequestBody`. Use them to type the handler on your side.
+
+## What a schema becomes
+
+| Schema                                | Type                                     |
+| ------------------------------------- | ---------------------------------------- |
+| `enum`, `const`                       | a union of literals                      |
+| `nullable`, `type: [string, 'null']`  | `string \| null`                         |
+| `oneOf`, `anyOf`                      | a union                                  |
+| `discriminator`                       | a union that narrows on the property     |
+| `allOf`                               | an intersection                          |
+| `additionalProperties`                | an index signature                       |
+| `prefixItems`                         | a tuple                                  |
+| `format: binary`, `contentMediaType`  | `Blob`                                   |
+| `format: date-time` and other formats | `string`, with the format in its comment |
+
+Descriptions, examples, defaults and `deprecated` become comments that your editor shows.

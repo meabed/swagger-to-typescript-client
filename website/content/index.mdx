@@ -1,0 +1,191 @@
+---
+title: 'swagger-to-typescript-client: a typed client from any OpenAPI document'
+description: Generate a typed TypeScript axios client from Swagger 2.0 and OpenAPI 3.0, 3.1 and 3.2, in one file.
+---
+
+import { Tabs } from 'nextra/components';
+
+import { SpecDemo } from '../components/spec-demo';
+import { Terminal } from '../components/terminal';
+
+<div className='home'>
+
+# Your OpenAPI document, as a typed client
+
+<div className='home-lead'>
+
+One command turns Swagger 2.0 or OpenAPI 3.0, 3.1 and 3.2 into one TypeScript file on axios. Every parameter, body, response and error has its type.
+
+</div>
+
+<div className='home-actions'>
+  <a href='/quick-start'>Generate a client</a>
+  <a href='/playground'>Try it with your API</a>
+</div>
+
+<SpecDemo />
+
+<section className='home-split'>
+<div>
+
+## One command, one file
+
+<div className='home-lead'>
+
+Read a local file or a URL, in JSON or YAML. The result is one `index.ts` that you can read, commit and debug. Its only dependency is axios.
+
+</div>
+</div>
+
+<Terminal />
+
+</section>
+
+<section className='home-section'>
+
+## The parts of an API that are usually left to you
+
+<div className='home-media'>
+<Tabs items={['Calls', 'Errors', 'Credentials', 'Files', 'Streams', 'Types']}>
+<Tabs.Tab>
+Path, query, header and cookie parameters go in one object. Each one is written the way the document says.
+
+```ts
+// GET /pets?status=available&status=pending&born%5Bafter%5D=2025-01-01
+const { data: pets } = await client.listPets({
+  status: ['available', 'pending'],
+  born: { after: '2025-01-01' },
+});
+```
+
+</Tabs.Tab>
+<Tabs.Tab>
+The status of an error tells TypeScript which body it has.
+
+```ts
+import { isOperationError } from './api';
+
+try {
+  await client.createPet(null, { kind: 'cat', name: 'Miso', status: 'available', lives: 9 });
+} catch (error) {
+  if (!isOperationError('createPet', error)) throw error;
+  if (error.response.status === 422) console.log(error.response.data.fields);
+}
+```
+
+</Tabs.Tab>
+<Tabs.Tab>
+Give credentials once, by the name of the security scheme. A function can return a fresh token for each request.
+
+```ts
+import { createClient } from './api';
+
+const client = createClient({
+  security: { token: async () => localStorage.getItem('token') ?? '' },
+});
+```
+
+</Tabs.Tab>
+<Tabs.Tab>
+Uploads take a `File` or `Blob`, and downloads return a `Blob`, in Node.js and in the browser.
+
+```ts
+const photo = new File(['...'], 'miso.jpg', { type: 'image/jpeg' });
+await client.uploadPhoto({ petId: 1 }, { photo, caption: 'Asleep' });
+
+const { data } = await client.downloadPhoto({ petId: 1 });
+console.log(data.size);
+```
+
+</Tabs.Tab>
+<Tabs.Tab>
+Server-sent events and JSON Lines are loops over typed items.
+
+```ts
+import { createClient } from './assistant';
+
+const assistant = createClient();
+const { data } = await assistant.watchEvents();
+
+for await (const event of data) {
+  console.log(event.type, event.at);
+}
+```
+
+</Tabs.Tab>
+<Tabs.Tab>
+Schemas are normal exported types. A union with a discriminator narrows as you expect.
+
+```ts
+import type { Pet } from './api';
+
+function describe(pet: Pet) {
+  return pet.kind === 'cat' ? `${pet.lives} lives` : pet.tricks.join(', ');
+}
+```
+
+</Tabs.Tab>
+</Tabs>
+</div>
+
+</section>
+
+<section className='home-section'>
+
+## Checked against real APIs
+
+Each of these documents generates a client that passes a strict type check. One script in the repository runs them all.
+
+<table className='bench'>
+  <thead>
+    <tr>
+      <th scope='col'>API</th>
+      <th scope='col'>Schemas</th>
+      <th scope='col'>Operations</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th scope='row'>GitHub</th>
+      <td>1,006</td>
+      <td>1,307</td>
+    </tr>
+    <tr>
+      <th scope='row'>Kubernetes (Swagger 2.0)</th>
+      <td>838</td>
+      <td>1,175</td>
+    </tr>
+    <tr>
+      <th scope='row'>DigitalOcean</th>
+      <td>1,607</td>
+      <td>1,017</td>
+    </tr>
+    <tr>
+      <th scope='row'>Stripe</th>
+      <td>1,538</td>
+      <td>612</td>
+    </tr>
+    <tr>
+      <th scope='row'>OpenAI</th>
+      <td>477</td>
+      <td>148</td>
+    </tr>
+  </tbody>
+</table>
+
+</section>
+
+<section className='home-section'>
+
+## Generate yours
+
+Paste your document into the playground, or run one command in your project.
+
+<div className='home-actions'>
+  <a href='/quick-start'>Open the quick start</a>
+  <a href='/openapi-support'>See what is supported</a>
+</div>
+
+</section>
+
+</div>

@@ -1,0 +1,160 @@
+openapi: 3.1.0
+info:
+  title: Pet shop
+  version: 1.0.0
+servers:
+  - url: https://api.example.com/v1
+    description: Production
+  - url: http://localhost:3000
+    description: Local
+security:
+  - token: []
+paths:
+  /pets:
+    get:
+      operationId: listPets
+      summary: List the pets, newest first.
+      tags: [pets]
+      parameters:
+        - name: status
+          in: query
+          description: Only pets in these states.
+          schema:
+            type: array
+            items: { $ref: '#/components/schemas/Status' }
+        - name: limit
+          in: query
+          schema: { type: integer, default: 20, maximum: 100 }
+        - name: born
+          in: query
+          description: A range of birthdays.
+          style: deepObject
+          schema:
+            type: object
+            properties:
+              after: { type: string, format: date }
+              before: { type: string, format: date }
+      responses:
+        '200':
+          description: A page of pets.
+          headers:
+            X-Total-Count: { description: How many pets there are in all., schema: { type: integer } }
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Pet' }
+    post:
+      operationId: createPet
+      summary: Add a pet.
+      tags: [pets]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Pet' }
+      responses:
+        '201':
+          description: The new pet.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Pet' }
+        '422':
+          description: A field is not valid.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Invalid' }
+  /pets/{petId}:
+    parameters:
+      - { name: petId, in: path, required: true, schema: { type: integer } }
+    get:
+      operationId: getPet
+      summary: Read one pet.
+      tags: [pets]
+      responses:
+        '200':
+          description: The pet.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Pet' }
+        '404':
+          description: There is no such pet.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Problem' }
+  /pets/{petId}/photo:
+    parameters:
+      - { name: petId, in: path, required: true, schema: { type: integer } }
+    get:
+      operationId: downloadPhoto
+      summary: Download the photo.
+      tags: [photos]
+      responses:
+        '200': { description: The photo., content: { image/jpeg: {} } }
+    put:
+      operationId: uploadPhoto
+      summary: Replace the photo.
+      tags: [photos]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [photo]
+              properties:
+                photo: { type: string, contentMediaType: application/octet-stream }
+                caption: { type: string }
+      responses:
+        '204': { description: Saved. }
+components:
+  securitySchemes:
+    token: { type: http, scheme: bearer }
+  schemas:
+    Status:
+      type: string
+      enum: [available, pending, sold]
+    Pet:
+      oneOf:
+        - $ref: '#/components/schemas/Cat'
+        - $ref: '#/components/schemas/Dog'
+      discriminator:
+        propertyName: kind
+        mapping:
+          cat: '#/components/schemas/Cat'
+          dog: '#/components/schemas/Dog'
+    PetBase:
+      type: object
+      required: [id, kind, name, status]
+      properties:
+        id: { type: integer, readOnly: true }
+        kind: { type: string }
+        name: { type: string, examples: [Miso] }
+        status: { $ref: '#/components/schemas/Status' }
+        born: { type: string, format: date }
+    Cat:
+      allOf:
+        - $ref: '#/components/schemas/PetBase'
+        - type: object
+          required: [lives]
+          properties:
+            lives: { type: integer, examples: [9] }
+    Dog:
+      allOf:
+        - $ref: '#/components/schemas/PetBase'
+        - type: object
+          required: [tricks]
+          properties:
+            tricks: { type: array, items: { type: string, examples: [sit] } }
+    Problem:
+      type: object
+      required: [message]
+      properties:
+        message: { type: string }
+    Invalid:
+      type: object
+      required: [fields]
+      properties:
+        fields:
+          type: object
+          additionalProperties: { type: string }

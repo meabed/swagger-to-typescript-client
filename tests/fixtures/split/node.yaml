@@ -1,0 +1,5 @@
+type: object
+properties:
+  value: { type: string }
+  child: { $ref: './node.yaml' }
+  pet: { $ref: './paths.yaml#/Pet' }

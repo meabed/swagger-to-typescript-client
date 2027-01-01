@@ -1,0 +1,40 @@
+---
+title: Command line
+description: Every option of the gen-sdk command.
+---
+
+# Command line
+
+The package is `swagger-to-typescript-client`, and its command is `gen-sdk`.
+
+```sh
+gen-sdk --swagger <path or URL> --output <folder> [--pkg <name>]
+```
+
+| Option                | Meaning                                                         |
+| --------------------- | --------------------------------------------------------------- |
+| `-s`, `--swagger`     | Path or URL of the document, in JSON or YAML                    |
+| `-o`, `--output`      | Folder for the generated files                                  |
+| `-p`, `--pkg`         | Make an [npm package](/generate/packages) with this name        |
+| `-e`, `--pkgVersion`  | Version of the package. Defaults to the version in the document |
+| `--no-build`          | Write the package without installing and compiling it           |
+| `-i`, `--interactive` | Ask for the options                                             |
+| `-h`, `--help`        | Show the options                                                |
+
+Without installing it:
+
+```sh
+npx swagger-to-typescript-client -s ./openapi.yaml -o ./src/api
+pnpm dlx swagger-to-typescript-client -s ./openapi.yaml -o ./src/api
+bunx swagger-to-typescript-client -s ./openapi.yaml -o ./src/api
+```
+
+## Documents in several files
+
+References to other files and URLs are followed from the document that you name.
+
+References may not lead to internal addresses, such as `localhost` or a private network, unless they are on the host that you named yourself.
+
+## The output folder
+
+The command replaces only files that it generated. If the folder has other files, it stops and changes nothing.

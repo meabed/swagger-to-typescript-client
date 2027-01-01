@@ -1,0 +1,20 @@
+---
+title: Coding agents
+description: Give a coding agent the skill and the Markdown docs, so that it generates and uses the client correctly.
+---
+
+# Coding agents
+
+Install the skill. It holds the commands, the shape of a call and the mistakes to avoid.
+
+```sh
+npx skills add meabed/swagger-to-typescript-client
+```
+
+Without the skill, point the agent at [llms.txt](https://swagger-to-typescript-client.vercel.app/llms.txt). It lists these docs as Markdown. Each page also has a Markdown version: add `.md` to its address.
+
+## Why a generated client helps an agent
+
+- The whole contract is in one file, so the agent reads types instead of guessing a URL or a field.
+- A wrong name or a missing parameter fails the type check, and the agent can correct it without calling the API.
+- After a change of the document, one command updates the client, and the type check lists the code to fix.

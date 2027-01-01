@@ -1,0 +1,61 @@
+---
+title: Quick start
+description: Install the generator, make a typed client from an OpenAPI document, and call the API.
+---
+
+# Quick start
+
+You need Node.js 22.19 or newer to generate. The client itself runs wherever axios runs.
+
+## 1. Install
+
+```sh npm2yarn
+npm install -D swagger-to-typescript-client
+```
+
+```sh npm2yarn
+npm install axios
+```
+
+## 2. Generate
+
+Point `--swagger` at a file or a URL, in JSON or YAML.
+
+```sh
+npx gen-sdk --swagger https://petstore3.swagger.io/api/v3/openapi.json --output ./src/api
+```
+
+This writes one file, `src/api/index.ts`. Do not edit it: run the command again when the document changes. A script keeps the command in one place:
+
+```json
+{
+  "scripts": {
+    "gen": "gen-sdk --swagger ./openapi.yaml --output ./src/api"
+  }
+}
+```
+
+## 3. Call the API
+
+The examples in these docs use a small [pet shop](/playground), the first example of the playground.
+
+```ts
+import { createClient } from './api';
+
+const client = createClient({
+  security: { token: 'my-token' },
+});
+
+const { data: pets } = await client.listPets({ status: ['available'] });
+const { data: pet } = await client.getPet({ petId: 1 });
+await client.createPet(null, { kind: 'cat', name: 'Miso', status: 'available', lives: 9 });
+```
+
+Every operation takes three arguments: the parameters, the body, and [options for axios](/guide/axios). You can leave out what the operation does not need.
+
+## Next
+
+- [Calls and parameters](/guide/calls)
+- [Errors](/guide/errors)
+- [Authentication](/guide/authentication)
+- [Publish the client as an npm package](/generate/packages)

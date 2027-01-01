@@ -1,19 +1,22 @@
 {
   "name": "swagger-to-typescript-client",
-  "version": "2.1.11",
+  "version": "0.0.0-development",
   "private": false,
-  "description": "Generate TypeScript axios client from Swagger & OpenAPI specification",
+  "description": "Generate a typed TypeScript axios client from Swagger 2.0 and OpenAPI 3.0, 3.1 and 3.2",
   "keywords": [
-    "Swagger",
-    "OpenAPI",
-    "OpenAPI 3",
-    "OpenAPI-To-TypeScript",
-    "Swagger-To-TypeScript"
+    "api-client",
+    "axios",
+    "codegen",
+    "openapi",
+    "openapi-3",
+    "openapi-to-typescript",
+    "openapi3",
+    "sdk-generator",
+    "swagger",
+    "swagger-to-typescript",
+    "typescript"
   ],
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/meabed/swagger-to-typescript-client"
-  },
+  "homepage": "https://swagger-to-typescript-client.vercel.app",
   "license": "MIT",
   "author": {
     "name": "Mohamed Meabed",
@@ -27,57 +30,71 @@
       "url": "https://meabed.com"
     }
   ],
-  "main": "dist/index.js",
-  "types": "dist/index.d.ts",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/meabed/swagger-to-typescript-client.git"
+  },
   "bin": {
-    "gen-sdk": "./dist/index.js"
+    "gen-sdk": "dist/cli.js"
   },
-  "files": [
-    "dist/*",
-    "package.json",
-    "yarn.lock"
+  "workspaces": [
+    "website"
   ],
-  "scripts": {
-    "build": "node -e \"require('fs').rmSync('dist', { recursive: true, force: true })\" && tsc -p . --skipLibCheck && yarn copy-assets",
-    "copy-assets": "node -e \"require('fs').cpSync('template', 'dist/template', { recursive: true, force: true })\"",
-    "lint": "eslint \"src/**/*.ts\" \"./index.ts\" \"__tests__/**/*.ts\"",
-    "prepublishOnly": "yarn build",
-    "prettier": "prettier --write \"src/**/*.{ts,tsx,js,jsx}\" \"__tests__/**/*.{ts,tsx,js,jsx}\" ",
-    "start": "ts-node --transpile-only index.ts",
-    "test": "jest --runInBand --forceExit"
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./render": {
+      "types": "./dist/render.d.ts",
+      "default": "./dist/render.js"
+    },
+    "./package.json": "./package.json"
   },
-  "lint-staged": {
-    "src/**/*.{ts,json}": "prettier --write",
-    "__tests__/**/*.{ts}": "prettier --write",
-    "./index.ts": "prettier --write"
+  "scripts": {
+    "build": "node -e \"require('fs').rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.build.json",
+    "check": "bun run format:check && bun run lint && bun run typecheck && bun run test && bun run --cwd website test",
+    "format": "oxfmt --write .",
+    "format:check": "oxfmt --check .",
+    "lint": "oxlint . --type-aware --import-plugin --promise-plugin --node-plugin",
+    "prepack": "bun run build",
+    "release": "semantic-release",
+    "test": "bun run build && bun test tests",
+    "test:real-world": "bun tests/real-world.ts",
+    "typecheck": "bun src/cli.ts -s tests/fixtures/everything.yaml -o tests/output/everything && tsc -p tsconfig.json"
   },
   "dependencies": {
-    "axios": "1.2.3",
-    "openapi-client-axios-typegen": "6.1.4",
-    "openapi-types": "^12.1.0",
-    "prompts": "2.4.2",
-    "swagger-parser": "10.0.3",
-    "yargs": "17.6.2"
+    "@apidevtools/json-schema-ref-parser": "16.1.15",
+    "@scalar/openapi-upgrader": "0.5.10",
+    "yargs": "18.2.1"
   },
   "devDependencies": {
-    "@types/jest": "29.2.6",
-    "@types/node": "18.11.18",
-    "@types/prompts": "2.4.2",
-    "@types/swagger-schema-official": "2.0.22",
-    "@types/yargs": "17.0.20",
-    "@typescript-eslint/eslint-plugin": "5.48.2",
-    "@typescript-eslint/parser": "5.48.2",
-    "eslint": "8.32.0",
-    "eslint-config-prettier": "8.6.0",
-    "eslint-plugin-import": "2.27.5",
-    "eslint-plugin-prettier": "4.2.1",
-    "husky": "8.0.3",
-    "jest": "29.3.1",
-    "lint-staged": "13.1.0",
-    "prettier": "2.8.3",
-    "swagger-schema-official": "2.0.0-bab6bed",
-    "ts-jest": "29.0.5",
-    "ts-node": "10.9.1",
-    "typescript": "4.9.4"
+    "@semantic-release/commit-analyzer": "14.0.0",
+    "@semantic-release/github": "13.0.2",
+    "@semantic-release/npm": "14.0.1",
+    "@semantic-release/release-notes-generator": "15.0.1",
+    "@types/bun": "1.5.0",
+    "@types/node": "26.6.12",
+    "@types/yargs": "17.0.35",
+    "axios": "1.23.0",
+    "conventional-changelog-conventionalcommits": "10.4.3",
+    "oxfmt": "0.85.0",
+    "oxlint": "1.100.0",
+    "oxlint-tsgolint": "7.1.2000",
+    "semantic-release": "26.0.3",
+    "typescript": "7.1.2"
+  },
+  "engines": {
+    "node": ">=22.19"
+  },
+  "packageManager": "bun@1.5.0",
+  "patchedDependencies": {
+    "nextra-theme-docs@4.6.1": "patches/nextra-theme-docs@4.6.1.patch",
+    "nextra@4.6.1": "patches/nextra@4.6.1.patch"
   }
 }

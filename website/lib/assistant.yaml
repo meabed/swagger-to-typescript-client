@@ -1,0 +1,100 @@
+openapi: 3.2.0
+info:
+  title: Streaming and QUERY (3.2)
+  version: 1.0.0
+servers:
+  - url: https://{region}.example.com
+    name: regional
+    variables:
+      region: { default: eu, enum: [eu, us] }
+paths:
+  /replies:
+    post:
+      operationId: createReply
+      summary: Write a reply, as one answer or as a stream.
+      tags: [replies]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [question]
+              properties:
+                question: { type: string, examples: [What changed in OpenAPI 3.2?] }
+      responses:
+        '200':
+          description: The reply.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [text]
+                properties: { text: { type: string } }
+            text/event-stream:
+              itemSchema:
+                type: object
+                required: [event, data]
+                properties:
+                  event: { enum: [word, done] }
+                  data: { type: string }
+  /events:
+    get:
+      operationId: watchEvents
+      summary: Follow everything that happens.
+      tags: [events]
+      responses:
+        '200':
+          description: One event per line.
+          content:
+            application/jsonl:
+              itemSchema: { $ref: '#/components/schemas/Event' }
+  /documents:
+    query:
+      operationId: searchDocuments
+      summary: Search with the QUERY method.
+      tags: [documents]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              properties:
+                text: { type: string, examples: [invoice] }
+                limit: { type: integer }
+      responses:
+        '200':
+          description: What matches.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DocumentPage' }
+components:
+  schemas:
+    Event:
+      type: object
+      required: [id, type, at]
+      properties:
+        id: { type: string, format: uuid }
+        type: { enum: [created, updated, deleted] }
+        at: { type: string, format: date-time }
+    Document:
+      type: object
+      required: [id, title]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+    Page:
+      description: A generic page. What uses it binds the type of its items.
+      type: object
+      required: [items]
+      $defs:
+        item: { $dynamicAnchor: item, not: {} }
+      properties:
+        items: { type: array, items: { $dynamicRef: '#item' } }
+        next: { type: [string, 'null'] }
+    DocumentPage:
+      $defs:
+        item: { $dynamicAnchor: item, $ref: '#/components/schemas/Document' }
+      $ref: '#/components/schemas/Page'

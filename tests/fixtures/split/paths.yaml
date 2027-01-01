@@ -1,0 +1,4 @@
+Pet: { type: object, properties: { id: { type: integer }, owner: { $ref: '#/Owner' } } }
+Owner: { type: object, properties: { pets: { type: array, items: { $ref: '#/Pet' } } } }
+pets:
+  get: { operationId: pets, responses: { 200: { description: ok, content: { application/json: { schema: { $ref: '#/Pet' } } } } } }

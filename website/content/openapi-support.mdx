@@ -1,0 +1,52 @@
+---
+title: OpenAPI support
+description: Which parts of Swagger 2.0 and OpenAPI 3.0, 3.1 and 3.2 the generator supports, and what it leaves out.
+---
+
+# OpenAPI support
+
+| Version       | Supported |
+| ------------- | --------- |
+| Swagger 2.0   | Yes       |
+| OpenAPI 3.0.x | Yes       |
+| OpenAPI 3.1.x | Yes       |
+| OpenAPI 3.2.x | Yes       |
+
+Documents can be JSON or YAML, a file or a URL, and can be spread over several files.
+
+## Operations
+
+- All methods of a path, with `query` and `additionalOperations` from OpenAPI 3.2
+- Parameters in the path, query, headers and cookies, and the whole `querystring`
+- Every `style` with `explode` and `allowReserved`, and parameters with `content`
+- JSON, URL-encoded, multipart, text and binary bodies, with `encoding`
+- Several successful answers, media types and error answers, ranges such as `4XX`, and `default`
+- Response headers
+- Servers with variables, also for one path or operation
+- Security: API keys, HTTP bearer and basic, OAuth 2, OpenID Connect, with alternatives and combinations
+- Streams with `itemSchema`: server-sent events, JSON Lines, NDJSON and JSON sequences
+- Webhooks and callbacks, as types
+- `$ref` to every kind of component, and to path items
+
+## Schemas
+
+- JSON Schema 2020-12, and the older forms of Swagger 2.0 and OpenAPI 3.0
+- `allOf`, `oneOf`, `anyOf`, `discriminator` with and without a mapping
+- `readOnly` and `writeOnly`, as separate types for reading and sending
+- `nullable`, type lists, `enum`, `const`, `default`
+- `additionalProperties`, `patternProperties`, `unevaluatedProperties`, `prefixItems`
+- `$defs`, `$id`, `$anchor`, `$dynamicRef` and schemas that refer to themselves
+- Descriptions, examples, defaults, formats, limits and `deprecated`, as comments
+
+## Left out on purpose
+
+| Part                                                 | What happens                                                      |
+| ---------------------------------------------------- | ----------------------------------------------------------------- |
+| XML bodies                                           | They are text. Write and parse them with a library of your choice |
+| `not`, `if`, `dependentSchemas`, `dependentRequired` | Not in the types. TypeScript has no equal for them                |
+| `minLength`, `pattern`, `maximum` and other limits   | In comments. The client does not validate values                  |
+| `links`                                              | Ignored                                                           |
+| Mutual TLS                                           | Pass an `httpsAgent` in the [axios options](/guide/axios)         |
+| OAuth flows                                          | You get the token, and [pass it](/guide/authentication)           |
+
+Something missing or wrong? [Open an issue](https://github.com/meabed/swagger-to-typescript-client/issues) with the smallest document that shows it. A [playground](/playground) link is ideal.

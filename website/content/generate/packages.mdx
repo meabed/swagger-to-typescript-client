@@ -1,0 +1,38 @@
+---
+title: Publish as a package
+description: Generate an npm package with compiled JavaScript and type declarations, ready to publish.
+---
+
+# Publish as a package
+
+Add `--pkg` to share one client between projects:
+
+```sh
+npx gen-sdk --swagger ./openapi.yaml --output ./sdk --pkg @company/pet-sdk --pkgVersion 1.4.0
+cd sdk && npm publish
+```
+
+The folder is a complete package:
+
+```text
+sdk/
+  package.json
+  tsconfig.json
+  src/index.ts
+  src/swagger.json     the document it was made from
+  dist/index.js
+  dist/index.d.ts
+  dist/swagger.json
+```
+
+The command installs and compiles the package with npm, or with pnpm, Yarn or Bun when you start it through one of them. `--no-build` leaves that to you.
+
+Generate into the same folder again for the next version. Fields that you added to `package.json`, such as `publishConfig`, stay.
+
+## Release it from CI
+
+```yaml
+- run: npx swagger-to-typescript-client -s ./openapi.yaml -o ./sdk -p @company/pet-sdk -e ${{ github.ref_name }}
+- run: npm publish
+  working-directory: ./sdk
+```
