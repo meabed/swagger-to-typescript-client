@@ -16,7 +16,7 @@
     "@apidevtools/json-schema-ref-parser": "16.1.15",
     "@scalar/openapi-upgrader": "0.5.10",
     "fflate": "0.8.4",
-    "js-yaml": "5.6.2",
+    "js-yaml": "5.7.0",
     "monaco-editor": "0.58.0",
     "next": "16.5.3",
     "nextra": "4.6.1",
