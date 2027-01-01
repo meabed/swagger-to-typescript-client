@@ -17,7 +17,7 @@ import { EXAMPLES } from './examples';
 import { Explorer } from './explorer';
 import { type OperationInfo, SETUP_CODE, starterCode, withFreeName } from './operations';
 import { Code, Requests, Results } from './output';
-import { keepProject, openInStackBlitz, type Project, restoreProject, toLink } from './project';
+import { keepProject, openInStackBlitz, type Project, restoreProject, toLink, toSource } from './project';
 import { Splitter } from './splitter';
 
 const CODE = 'main.ts';
@@ -546,7 +546,9 @@ export function Playground() {
                 client={client}
                 copied={copied}
                 onCopy={(command) => copy('command', command)}
-                onOpenProject={() => openInStackBlitz(client.text, (monaco && modelOf(monaco, CODE)?.getValue()) ?? '')}
+                onOpenProject={() =>
+                  openInStackBlitz(toSource(client), client.text, (monaco && modelOf(monaco, CODE)?.getValue()) ?? '')
+                }
               />
             )}
           </div>
@@ -584,8 +586,7 @@ type ProjectPanelProps = {
 
 /** How to get the same client into a project. */
 function ProjectPanel({ client, copied, onCopy, onOpenProject }: ProjectPanelProps) {
-  const source = client.url && !client.isEdited ? client.url : `./${DOCUMENT}`;
-  const command = `npx swagger-to-typescript-client --swagger ${source} --output ./generated`;
+  const command = `npx swagger-to-typescript-client --swagger ${toSource(client)} --output ./generated`;
 
   const download = () => {
     const files = { [DOCUMENT]: strToU8(client.text), [CLIENT]: strToU8(client.code) };

@@ -6,6 +6,7 @@ import { load } from 'js-yaml';
 
 import { answer } from './mock-server';
 import { describe, readApi, starterCode, withFreeName } from './operations';
+import { toSource } from './project';
 
 const open = (name: string) => readApi(load(readFileSync(join(import.meta.dir, `../../lib/${name}.yaml`), 'utf8')));
 const pets = open('pets');
@@ -67,5 +68,20 @@ console.log(pet2);
   test('a file field gets a file', () => {
     const operation = describe(pets).find(({ name }) => name === 'uploadPhoto')!;
     expect(operation.call).toContain("{ photo: new File(['contents'], 'photo.txt') }");
+  });
+});
+
+group('the command for the CLI', () => {
+  test('reads the URL, which completes relative servers, and the file after an edit', () => {
+    const url = 'https://example.com/v3/openapi.json';
+    expect(toSource({ url, isEdited: false })).toBe(url);
+    expect(toSource({ url, isEdited: true })).toBe('./openapi.yaml');
+    expect(toSource({ isEdited: false })).toBe('./openapi.yaml');
+  });
+
+  test('quotes shell characters in a URL', () => {
+    expect(toSource({ url: "https://example.com/$(id)?a=1&b='", isEdited: false })).toBe(
+      "'https://example.com/$(id)?a=1&b=%27'",
+    );
   });
 });

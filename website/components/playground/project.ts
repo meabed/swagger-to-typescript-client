@@ -59,14 +59,21 @@ export function keepProject(project: Project) {
   }
 }
 
+/** What the CLI reads: the URL completes relative servers, so the local file is only for a document without one or with edits. */
+export function toSource({ url, isEdited }: { url?: string; isEdited: boolean }): string {
+  if (!url || isEdited) return './openapi.yaml';
+  // A shared link can hold any URL, and people paste the command into a terminal.
+  return /^[\w:/.@%~+=,-]+$/.test(url) ? url : `'${url.replaceAll("'", '%27')}'`;
+}
+
 /** Opens a Node.js project with the CLI on StackBlitz, where it runs in the browser through WebAssembly. */
-export function openInStackBlitz(text: string, code: string) {
+export function openInStackBlitz(source: string, text: string, code: string) {
   const manifest = {
     name: 'openapi-playground',
     private: true,
     type: 'module',
     scripts: {
-      generate: 'gen-sdk --swagger ./openapi.yaml --output ./generated',
+      generate: `gen-sdk --swagger ${source} --output ./generated`,
       start: 'npm run generate && tsx main.ts',
     },
     devDependencies: { 'swagger-to-typescript-client': 'latest', tsx: 'latest' },
