@@ -45,7 +45,6 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: '26'
-          # No registry-url: it writes an .npmrc with a placeholder token, which wins over NPM_TOKEN.
       - uses: actions/cache@v6
         with:
           path: ~/.bun/install/cache
@@ -57,8 +56,7 @@ jobs:
         id: semantic_release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # Trusted publishing (OIDC) comes first. The token is used while npm has no trusted publisher for this package.
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+          # No NPM_TOKEN: npm trusted publishing (OIDC via id-token: write) authenticates the publish.
           DRY_RUN_FLAG: ${{ inputs.dry-run && '--dry-run' || '' }}
         run: |
           set -euo pipefail
